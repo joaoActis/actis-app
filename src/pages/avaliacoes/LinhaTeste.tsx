@@ -3,16 +3,15 @@ import { Trash2 } from 'lucide-react'
 import { EntradaNumero } from '../../components/form'
 import { assimetria } from '../../domain/avaliacao/calculos'
 import type { ResultadoTeste } from '../../domain/avaliacao/tipos'
-
-function formatar(n: number) {
-  return n.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
-}
+import { useT } from '../../i18n'
+import { formatarNumero, nomeTeste, nomeUnidade, nomeValor } from './rotulos'
 
 function ResultadoQualitativo({ lado, valor, opcoes, onChange }: { lado: string; valor: string | null | undefined; opcoes: [string, string]; onChange: (v: string | null) => void }) {
+  const av = useT().avaliacao
   return (
     <div>
-      <div className="mb-1 text-xs font-medium text-slate-600">Lado {lado}</div>
-      <div className="flex gap-1" role="radiogroup" aria-label={`Resultado lado ${lado}`}>
+      <div className="mb-1 text-xs font-medium text-slate-600">{av.lado(lado)}</div>
+      <div className="flex gap-1" role="radiogroup" aria-label={av.resultadoLado(lado)}>
         {opcoes.map((op, i) => (
           <button
             key={op}
@@ -29,7 +28,7 @@ function ResultadoQualitativo({ lado, valor, opcoes, onChange }: { lado: string;
                 : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50',
             )}
           >
-            {op}
+            {nomeValor(op)}
           </button>
         ))}
       </div>
@@ -38,14 +37,17 @@ function ResultadoQualitativo({ lado, valor, opcoes, onChange }: { lado: string;
 }
 
 export function LinhaTeste({ teste, onChange, onRemover }: { teste: ResultadoTeste; onChange: (t: ResultadoTeste) => void; onRemover: () => void }) {
+  const av = useT().avaliacao
   const alterar = (parcial: Partial<ResultadoTeste>) => onChange({ ...teste, ...parcial })
   const a = teste.tipo === 'bilateral' ? assimetria(teste.d, teste.e, teste.melhor) : null
+  const nome = nomeTeste(teste)
+  const unidade = nomeUnidade(teste.unidade)
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
       <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="font-medium">{teste.nome}</div>
-        <button type="button" onClick={onRemover} aria-label={`Remover ${teste.nome}`} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600">
+        <div className="font-medium">{nome}</div>
+        <button type="button" onClick={onRemover} aria-label={av.remover(nome)} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600">
           <Trash2 className="size-4" />
         </button>
       </div>
@@ -60,7 +62,7 @@ export function LinhaTeste({ teste, onChange, onRemover }: { teste: ResultadoTes
                 opcoes={teste.opcoes ?? ['Positivo', 'Negativo']}
                 onChange={(v) => alterar(lado === 'D' ? { resultadoD: v } : { resultadoE: v })}
               />
-              <EntradaNumero rotulo="Dor 0–10" valor={lado === 'D' ? teste.dorD : teste.dorE} min={0} max={10} onChange={(v) => alterar(lado === 'D' ? { dorD: v } : { dorE: v })} />
+              <EntradaNumero rotulo={av.dor010} valor={lado === 'D' ? teste.dorD : teste.dorE} min={0} max={10} onChange={(v) => alterar(lado === 'D' ? { dorD: v } : { dorE: v })} />
             </div>
           ))}
         </div>
@@ -68,30 +70,30 @@ export function LinhaTeste({ teste, onChange, onRemover }: { teste: ResultadoTes
 
       {teste.tipo === 'bilateral' && (
         <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[8rem_8rem_1fr]">
-          <EntradaNumero rotulo="Direito" sufixo={teste.unidade} valor={teste.d} onChange={(v) => alterar({ d: v })} />
-          <EntradaNumero rotulo="Esquerdo" sufixo={teste.unidade} valor={teste.e} onChange={(v) => alterar({ e: v })} />
+          <EntradaNumero rotulo={av.direito} sufixo={unidade} valor={teste.d} onChange={(v) => alterar({ d: v })} />
+          <EntradaNumero rotulo={av.esquerdo} sufixo={unidade} valor={teste.e} onChange={(v) => alterar({ e: v })} />
           <div className="col-span-2 text-sm sm:col-span-1" aria-live="polite">
             {a ? (
               <span className={clsx('inline-flex flex-wrap items-center gap-x-2 rounded-lg px-2.5 py-2', a.alerta ? 'bg-red-50 text-red-800' : 'bg-slate-100 text-slate-700')}>
-                <span>Diferença {formatar(a.diferenca)} {teste.unidade}</span>
-                <span className="font-semibold">Déficit {formatar(a.deficitPct)}%</span>
-                {a.ladoPior && <span>· lado {a.ladoPior === 'D' ? 'direito' : 'esquerdo'} pior</span>}
+                <span>{av.diferenca} {formatarNumero(a.diferenca)} {unidade}</span>
+                <span className="font-semibold">{av.deficit} {formatarNumero(a.deficitPct)}%</span>
+                {a.ladoPior && <span>{av.ladoPior(a.ladoPior === 'D')}</span>}
               </span>
             ) : (
-              <span className="text-xs text-slate-400">Preencha os dois lados para ver o déficit.</span>
+              <span className="text-xs text-slate-400">{av.preenchaLados}</span>
             )}
           </div>
         </div>
       )}
 
-      {teste.tipo === 'unico' && <EntradaNumero rotulo="Resultado" sufixo={teste.unidade} valor={teste.valor} onChange={(v) => alterar({ valor: v })} className="max-w-40" />}
+      {teste.tipo === 'unico' && <EntradaNumero rotulo={av.resultado} sufixo={unidade} valor={teste.valor} onChange={(v) => alterar({ valor: v })} className="max-w-40" />}
 
       <input
         type="text"
         value={teste.obs ?? ''}
         onChange={(e) => alterar({ obs: e.target.value })}
-        placeholder="Observação (opcional)"
-        aria-label={`Observação de ${teste.nome}`}
+        placeholder={av.observacaoOpcional}
+        aria-label={av.observacaoDe(nome)}
         maxLength={500}
         className="mt-3 block w-full rounded-lg border border-slate-200 px-3 py-2 text-sm placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
       />

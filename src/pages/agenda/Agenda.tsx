@@ -7,10 +7,10 @@ import { caminhoPlanejamento } from '../../agenda/servicoAgenda'
 import { ESTILO_STATUS } from '../../agenda/status'
 import { useClinica } from '../../clinica/ClinicaProvider'
 import { Alerta, Botao } from '../../components/form'
-import { adicionarDias, adicionarMeses, diasDaSemana, gradeDoMes, inicioDaSemana, nomeDiaLongo, nomeMes } from '../../domain/agenda/datas'
+import { adicionarDias, adicionarMeses, diasDaSemana, gradeDoMes, inicioDaSemana } from '../../domain/agenda/datas'
 import type { Planejamento } from '../../domain/agenda/tipos'
-import { ROTULO_STATUS } from '../../domain/financeiro/tipos'
-import { hoje } from '../../lib/datas'
+import { useT } from '../../i18n'
+import { formatarDiaLongo, formatarIntervalo, formatarMesAno, hoje } from '../../lib/datas'
 import { useColecao, useDocumento } from '../../lib/useFirestore'
 import { caminhoPacientes } from '../../pacientes/servicoPacientes'
 import type { Paciente } from '../../pacientes/tipos'
@@ -19,29 +19,23 @@ import { ModalAgendar, type PedidoAgendamento } from './ModalAgendar'
 import { VisaoMes } from './VisaoMes'
 
 type Visao = 'dia' | 'semana' | 'mes'
-const VISOES: { valor: Visao; rotulo: string }[] = [
-  { valor: 'dia', rotulo: 'Dia' },
-  { valor: 'semana', rotulo: 'Semana' },
-  { valor: 'mes', rotulo: 'Mês' },
-]
+const VISOES: Visao[] = ['dia', 'semana', 'mes']
 
 function visaoPadrao(): Visao {
   return typeof window !== 'undefined' && window.innerWidth < 768 ? 'dia' : 'semana'
 }
 
 function tituloPeriodo(visao: Visao, data: string): string {
-  const ano = data.slice(0, 4)
-  if (visao === 'dia') return `${nomeDiaLongo(data)}, ${Number(data.slice(8))} de ${nomeMes(data)}`
-  if (visao === 'mes') return `${nomeMes(data)} de ${ano}`
-  const [ini, , , , , , fim] = diasDaSemana(data)
-  const mesmoMes = ini.slice(0, 7) === fim.slice(0, 7)
-  return mesmoMes
-    ? `${Number(ini.slice(8))} – ${Number(fim.slice(8))} de ${nomeMes(fim)} de ${fim.slice(0, 4)}`
-    : `${Number(ini.slice(8))} de ${nomeMes(ini)} – ${Number(fim.slice(8))} de ${nomeMes(fim)} de ${fim.slice(0, 4)}`
+  if (visao === 'dia') return formatarDiaLongo(data)
+  if (visao === 'mes') return formatarMesAno(data.slice(0, 7))
+  const dias = diasDaSemana(data)
+  return formatarIntervalo(dias[0], dias[6])
 }
 
 export function Agenda() {
   const { clinica } = useClinica()
+  const t = useT()
+  const a = t.agenda
   const [params, setParams] = useSearchParams()
   const visao = (params.get('visao') as Visao) || visaoPadrao()
   const data = params.get('data') || hoje()
@@ -88,34 +82,34 @@ export function Agenda() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Agenda</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t.comum.nav.agenda}</h1>
         <Botao onClick={() => novaSessao(data, '08:00')}>
-          <Plus className="size-4" aria-hidden /> Agendar
+          <Plus className="size-4" aria-hidden /> {a.agendar}
         </Botao>
       </div>
 
       {/* Barra de navegação */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Botao variante="secundario" onClick={() => mudar({ data: '' })} className="px-3 py-2">Hoje</Botao>
+        <Botao variante="secundario" onClick={() => mudar({ data: '' })} className="px-3 py-2">{a.hoje}</Botao>
         <div className="flex">
-          <button type="button" onClick={() => navegar(-1)} aria-label="Período anterior" className="rounded-l-lg border border-slate-300 bg-white p-2 hover:bg-slate-50">
+          <button type="button" onClick={() => navegar(-1)} aria-label={a.periodoAnterior} className="rounded-l-lg border border-slate-300 bg-white p-2 hover:bg-slate-50">
             <ChevronLeft className="size-5" />
           </button>
-          <button type="button" onClick={() => navegar(1)} aria-label="Próximo período" className="-ml-px rounded-r-lg border border-slate-300 bg-white p-2 hover:bg-slate-50">
+          <button type="button" onClick={() => navegar(1)} aria-label={a.proximoPeriodo} className="-ml-px rounded-r-lg border border-slate-300 bg-white p-2 hover:bg-slate-50">
             <ChevronRight className="size-5" />
           </button>
         </div>
         <h2 className="min-w-0 flex-1 truncate font-semibold first-letter:uppercase sm:text-lg" aria-live="polite">{tituloPeriodo(visao, data)}</h2>
-        <div className="flex rounded-lg border border-slate-300 bg-white p-0.5" role="group" aria-label="Visualização">
+        <div className="flex rounded-lg border border-slate-300 bg-white p-0.5" role="group" aria-label={a.visualizacao}>
           {VISOES.map((v) => (
             <button
-              key={v.valor}
+              key={v}
               type="button"
-              aria-pressed={visao === v.valor}
-              onClick={() => mudar({ visao: v.valor })}
-              className={clsx('rounded-md px-3 py-1.5 text-sm font-medium', visao === v.valor ? 'bg-brand text-white' : 'text-slate-600 hover:bg-slate-100')}
+              aria-pressed={visao === v}
+              onClick={() => mudar({ visao: v })}
+              className={clsx('rounded-md px-3 py-1.5 text-sm font-medium', visao === v ? 'bg-brand text-white' : 'text-slate-600 hover:bg-slate-100')}
             >
-              {v.rotulo}
+              {a.visoes[v]}
             </button>
           ))}
         </div>
@@ -124,21 +118,21 @@ export function Agenda() {
       {/* Filtros e legenda */}
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <label className="flex items-center gap-2 text-sm">
-          <span className="text-slate-600">Paciente</span>
+          <span className="text-slate-600">{a.paciente}</span>
           <select
             value={pacienteFiltro}
             onChange={(e) => mudar({ paciente: e.target.value })}
             className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-brand focus:outline-none"
           >
-            <option value="">Todos</option>
+            <option value="">{a.todos}</option>
             {pacientes.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
           </select>
         </label>
         <label className="flex items-center gap-2 text-sm text-slate-600">
           <input type="checkbox" checked={mostrarRemarcadas} onChange={(e) => setMostrarRemarcadas(e.target.checked)} className="size-4 accent-[var(--brand)]" />
-          Mostrar remarcadas
+          {a.mostrarRemarcadas}
         </label>
-        <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 sm:ml-auto" aria-label="Legenda">
+        <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 sm:ml-auto" aria-label={a.legenda}>
           {(['agendada', 'realizada', 'falta_cobrada', 'falta_nao_cobrada'] as const).map((s) => {
             const Icone = ESTILO_STATUS[s].icone
             return (
@@ -146,7 +140,7 @@ export function Agenda() {
                 <span className={clsx('flex size-4 items-center justify-center rounded border', ESTILO_STATUS[s].bloco)}>
                   <Icone className="size-3" aria-hidden />
                 </span>
-                {ROTULO_STATUS[s]}
+                {t.comum.status[s]}
               </li>
             )
           })}
@@ -155,10 +149,10 @@ export function Agenda() {
 
       {pacienteFiltro && fases.length > 0 && (
         <p className="mb-3 text-sm text-slate-600">
-          <span className="mr-1 inline-block size-2 rounded-full bg-violet-400 align-middle" aria-hidden /> As fases do planejamento deste paciente aparecem em roxo nos dias.
+          <span className="mr-1 inline-block size-2 rounded-full bg-violet-400 align-middle" aria-hidden /> {a.fasesNota}
         </p>
       )}
-      {erro && <div className="mb-3"><Alerta>Não foi possível carregar a agenda.</Alerta></div>}
+      {erro && <div className="mb-3"><Alerta>{a.erroAgenda}</Alerta></div>}
 
       <div className={clsx('transition-opacity', carregando && 'opacity-60')}>
         {visao === 'mes' ? (
@@ -168,7 +162,7 @@ export function Agenda() {
         )}
       </div>
       {!carregando && visiveis.length === 0 && (
-        <p className="mt-3 text-center text-sm text-slate-500">Nenhuma sessão neste período. Clique num horário para agendar.</p>
+        <p className="mt-3 text-center text-sm text-slate-500">{a.vazio}</p>
       )}
 
       <ModalAgendar pedido={pedido} onFechar={() => setPedido(null)} pacientes={ativos} />

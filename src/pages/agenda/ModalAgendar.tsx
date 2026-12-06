@@ -7,11 +7,12 @@ import { agendarSessoes } from '../../agenda/servicoAgenda'
 import { useClinica } from '../../clinica/ClinicaProvider'
 import { Alerta, Botao, Campo, EntradaDinheiro, Modal, Selecao } from '../../components/form'
 import { gerarSerie, MAX_SESSOES_SERIE } from '../../domain/agenda/calculos'
-import { DIAS_SEMANA_CURTOS, diaDaSemana, nomeDiaCurto } from '../../domain/agenda/datas'
+import { diaDaSemana, diasSemanaCurtos, nomeDiaCurto } from '../../domain/agenda/datas'
 import { formatarReais } from '../../domain/financeiro/dinheiro'
 import { ocupaVaga, valoresParaNovasSessoes } from '../../domain/financeiro/sessoes'
 import { usePacotesPaciente } from '../../financeiro/hooks'
-import { dataBR } from '../../lib/datas'
+import { useT } from '../../i18n'
+import { formatarData } from '../../lib/datas'
 
 export interface PedidoAgendamento {
   data: string
@@ -34,8 +35,9 @@ export function ModalAgendar({
   onFechar: () => void
   pacientes: { id: string; nome: string }[]
 }) {
+  const t = useT()
   return (
-    <Modal aberto={!!pedido} onFechar={onFechar} titulo="Agendar sessão" largura="max-w-lg">
+    <Modal aberto={!!pedido} onFechar={onFechar} titulo={t.agenda.agendarSessao} largura="max-w-lg">
       {pedido && <FormAgendar key={JSON.stringify(pedido)} pedido={pedido} onFechar={onFechar} pacientes={pacientes} />}
     </Modal>
   )
@@ -45,6 +47,8 @@ function FormAgendar({ pedido, onFechar, pacientes }: { pedido: PedidoAgendament
   const { clinica, membro } = useClinica()
   const usuario = useUsuario()
   const navigate = useNavigate()
+  const t = useT()
+  const a = t.agenda
   const ehDono = membro.papel === 'dono'
   const [pacienteId, setPacienteId] = useState(pedido.pacienteId ?? '')
   const [data, setData] = useState(pedido.data)
@@ -88,9 +92,9 @@ function FormAgendar({ pedido, onFechar, pacientes }: { pedido: PedidoAgendament
     setErro('')
     const paciente = pacientes.find((p) => p.id === pacienteId)
     const min = Number(duracao)
-    if (!paciente) return setErro('Escolha o paciente.')
-    if (!Number.isInteger(min) || min < 5 || min > 480) return setErro('A duração deve ser entre 5 e 480 minutos.')
-    if (erroSerie || !datas.length) return setErro(erroSerie || 'Informe data e horário.')
+    if (!paciente) return setErro(a.escolhaPaciente)
+    if (!Number.isInteger(min) || min < 5 || min > 480) return setErro(a.duracaoInvalida)
+    if (erroSerie || !datas.length) return setErro(erroSerie || a.informeDataHorario)
     setSalvando(true)
     try {
       const ids = await agendarSessoes(
@@ -103,44 +107,46 @@ function FormAgendar({ pedido, onFechar, pacientes }: { pedido: PedidoAgendament
       onFechar()
       if (ids.length === 1) navigate(`/agenda/sessoes/${ids[0]}`)
     } catch {
-      setErro('Não foi possível agendar. Verifique sua conexão e tente novamente.')
+      setErro(a.erroAgendar)
       setSalvando(false)
     }
   }
 
+  const curtos = diasSemanaCurtos()
+
   return (
     <form onSubmit={salvar} className="space-y-4">
       <Selecao
-        rotulo="Paciente"
+        rotulo={a.paciente}
         value={pacienteId}
         onChange={(e) => {
           setPacienteId(e.target.value)
           setCobranca('')
         }}
-        opcoes={[{ valor: '', rotulo: 'Escolha o paciente' }, ...pacientes.map((p) => ({ valor: p.id, rotulo: p.nome }))]}
+        opcoes={[{ valor: '', rotulo: a.escolhaOPaciente }, ...pacientes.map((p) => ({ valor: p.id, rotulo: p.nome }))]}
         required
       />
-      {!pacientes.length && <Alerta tipo="info">Cadastre um paciente antes de agendar.</Alerta>}
+      {!pacientes.length && <Alerta tipo="info">{a.cadastrePaciente}</Alerta>}
 
       {ehDono && pacienteId && (
         <div className="grid gap-3 sm:grid-cols-2">
           <Selecao
-            rotulo="Cobrança"
+            rotulo={a.cobranca}
             value={escolha}
             onChange={(e) => setCobranca(e.target.value)}
             opcoes={[
-              ...pacotesComVaga.map((p) => ({ valor: p.id, rotulo: `${p.descricao || 'Pacote'} · ${p.qtdSessoes - vagas(p.id).length} vaga(s)` })),
-              { valor: AVULSA, rotulo: 'Sessão avulsa' },
+              ...pacotesComVaga.map((p) => ({ valor: p.id, rotulo: a.pacoteVagas(p.descricao || a.pacote, p.qtdSessoes - vagas(p.id).length) })),
+              { valor: AVULSA, rotulo: a.sessaoAvulsa },
             ]}
           />
-          {escolha === AVULSA && <EntradaDinheiro rotulo="Valor por sessão" centavos={valorAvulsa} onChange={setValorAvulsa} />}
+          {escolha === AVULSA && <EntradaDinheiro rotulo={a.valorPorSessao} centavos={valorAvulsa} onChange={setValorAvulsa} />}
         </div>
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Campo rotulo="Data" type="date" value={data} onChange={(e) => setData(e.target.value)} required className="col-span-2 sm:col-span-1" />
-        <Campo rotulo="Horário" type="time" step={300} value={horario} onChange={(e) => setHorario(e.target.value)} required />
-        <Campo rotulo="Duração (min)" type="number" inputMode="numeric" min={5} max={480} value={duracao} onChange={(e) => setDuracao(e.target.value)} required />
+        <Campo rotulo={a.data} type="date" value={data} onChange={(e) => setData(e.target.value)} required className="col-span-2 sm:col-span-1" />
+        <Campo rotulo={a.horario} type="time" step={300} value={horario} onChange={(e) => setHorario(e.target.value)} required />
+        <Campo rotulo={a.duracaoMin} type="number" inputMode="numeric" min={5} max={480} value={duracao} onChange={(e) => setDuracao(e.target.value)} required />
       </div>
 
       <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
@@ -153,13 +159,13 @@ function FormAgendar({ pedido, onFechar, pacientes }: { pedido: PedidoAgendament
           }}
           className="size-4 accent-[var(--brand)]"
         />
-        Repetir (série de sessões)
+        {a.repetir}
       </label>
 
       {repetir && (
         <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
           <fieldset>
-            <legend className="mb-1.5 text-sm font-medium text-slate-700">Dias da semana</legend>
+            <legend className="mb-1.5 text-sm font-medium text-slate-700">{a.diasSemana}</legend>
             <div className="flex flex-wrap gap-1.5">
               {ORDEM_DIAS.map((d) => (
                 <button
@@ -172,20 +178,20 @@ function FormAgendar({ pedido, onFechar, pacientes }: { pedido: PedidoAgendament
                     dias.includes(d) ? 'border-brand bg-brand text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100',
                   )}
                 >
-                  {DIAS_SEMANA_CURTOS[d]}
+                  {curtos[d]}
                 </button>
               ))}
             </div>
           </fieldset>
           <Campo
-            rotulo="Quantidade de sessões"
+            rotulo={a.qtdSessoes}
             type="number"
             inputMode="numeric"
             min={1}
             max={MAX_SESSOES_SERIE}
             value={quantidade}
             onChange={(e) => setQuantidade(e.target.value)}
-            ajuda="Ex.: pacote de 12 sessões, 3x por semana."
+            ajuda={a.qtdAjuda}
           />
         </div>
       )}
@@ -195,23 +201,19 @@ function FormAgendar({ pedido, onFechar, pacientes }: { pedido: PedidoAgendament
       ) : (
         datas.length > 0 && (
           <p className="text-sm text-slate-600">
-            {datas.length === 1 ? (
-              <>Sessão em {nomeDiaCurto(datas[0])}, {dataBR(datas[0].slice(0, 10))} às {horario}.</>
-            ) : (
-              <>
-                {datas.length} sessões de {dataBR(datas[0].slice(0, 10))} a {dataBR(datas[datas.length - 1].slice(0, 10))}, às {horario}.
-              </>
-            )}
-            {ehDono && valores.some((v) => v > 0) && <> Valor: {formatarReais(valores[0])} por sessão.</>}
+            {datas.length === 1
+              ? a.resumoUma(nomeDiaCurto(datas[0]), formatarData(datas[0].slice(0, 10)), horario)
+              : a.resumoVarias(datas.length, formatarData(datas[0].slice(0, 10)), formatarData(datas[datas.length - 1].slice(0, 10)), horario)}
+            {ehDono && valores.some((v) => v > 0) && a.valorPorSessaoResumo(formatarReais(valores[0]))}
           </p>
         )
       )}
 
       {erro && <Alerta>{erro}</Alerta>}
       <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
-        <Botao variante="secundario" onClick={onFechar}>Cancelar</Botao>
+        <Botao variante="secundario" onClick={onFechar}>{t.comum.acoes.cancelar}</Botao>
         <Botao type="submit" carregando={salvando} disabled={!pacientes.length}>
-          {datas.length > 1 ? `Agendar ${datas.length} sessões` : 'Agendar'}
+          {datas.length > 1 ? a.agendarN(datas.length) : a.agendar}
         </Botao>
       </div>
     </form>

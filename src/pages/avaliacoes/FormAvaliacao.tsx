@@ -9,21 +9,29 @@ import { Alerta, AreaTexto, Botao, Campo, Carregando, EntradaNumero, Selecao } f
 import { Cartao } from '../../components/ui'
 import { classificacaoImc, idadeEm, imc } from '../../domain/avaliacao/calculos'
 import { novaAvaliacao, resultadoVazio } from '../../domain/avaliacao/modelos'
-import { ROTULO_CATEGORIA, type Anamnese, type CategoriaTeste, type DadosAvaliacao, type Esporte } from '../../domain/avaliacao/tipos'
-import { dataBR, hoje } from '../../lib/datas'
+import type { Anamnese, DadosAvaliacao, Esporte } from '../../domain/avaliacao/tipos'
+import { useT } from '../../i18n'
+import { formatarData, hoje } from '../../lib/datas'
 import { salvarAvaliacao } from '../../pacientes/servicoPacientes'
 import { usePaciente } from '../pacientes/PerfilPaciente'
 import { LinhaTeste } from './LinhaTeste'
+import { CATEGORIAS, formatarNumero, nomeCategoria, nomeValor } from './rotulos'
 import { SeletorTeste } from './SeletorTeste'
 
-const ETAPAS = ['Anamnese', 'Esporte', 'Exame físico', 'Testes'] as const
-const NIVEIS = ['', 'Baixo', 'Médio', 'Alto', 'Muito alto']
+// Valores gravados no banco (em português); o texto exibido vem do dicionário.
+const NIVEIS = ['Baixo', 'Médio', 'Alto', 'Muito alto']
+const HABITOS = ['Não', 'Bebida alcoólica', 'Fuma', 'Ambos']
+const ACORDA = ['Não', 'Às vezes', 'Com frequência']
+const STATUS_ESPORTE = ['Ativo', 'Afastado', 'Retornando', 'Sedentário']
+const opcoes = (lista: string[]) => [{ valor: '', rotulo: '' }, ...lista.map((v) => ({ valor: v, rotulo: nomeValor(v) }))]
 
 function Formulario({ inicial, avaliacaoId }: { inicial: DadosAvaliacao; avaliacaoId?: string }) {
   const { clinica } = useClinica()
   const usuario = useUsuario()
   const { paciente } = usePaciente()
   const navegar = useNavigate()
+  const t = useT()
+  const av = t.avaliacao
   const [dados, setDados] = useState(inicial)
   const [etapa, setEtapa] = useState(0)
   const [seletorAberto, setSeletorAberto] = useState(false)
@@ -33,11 +41,12 @@ function Formulario({ inicial, avaliacaoId }: { inicial: DadosAvaliacao; avaliac
   const an = (campo: keyof Anamnese, valor: Anamnese[keyof Anamnese]) => setDados((d) => ({ ...d, anamnese: { ...d.anamnese, [campo]: valor } }))
   const esp = (campo: keyof Esporte, valor: string) => setDados((d) => ({ ...d, esporte: { ...d.esporte, [campo]: valor } }))
   const valorImc = imc(dados.pesoKg, dados.alturaCm)
-  const adicionados = useMemo(() => new Set(dados.testes.map((t) => t.testeId)), [dados.testes])
+  const adicionados = useMemo(() => new Set(dados.testes.map((x) => x.testeId)), [dados.testes])
+  const ultimaEtapa = av.etapas.length - 1
 
   async function salvar(ev?: FormEvent) {
     ev?.preventDefault()
-    if (!dados.data || dados.data > hoje()) return setErro('Informe uma data de avaliação válida (não pode ser no futuro).')
+    if (!dados.data || dados.data > hoje()) return setErro(av.dataInvalida)
     setErro(null)
     setSalvando(true)
     try {
@@ -53,19 +62,19 @@ function Formulario({ inicial, avaliacaoId }: { inicial: DadosAvaliacao; avaliac
     <>
       <form onSubmit={salvar} noValidate>
         <div className="mb-5 flex flex-wrap items-end gap-4">
-          <Campo rotulo="Data da avaliação" type="date" value={dados.data} max={hoje()} onChange={(e) => setDados({ ...dados, data: e.target.value })} className="w-48" />
+          <Campo rotulo={av.dataAvaliacao} type="date" value={dados.data} max={hoje()} onChange={(e) => setDados({ ...dados, data: e.target.value })} className="w-48" />
           <Selecao
-            rotulo="Tipo"
+            rotulo={av.tipo}
             className="w-48"
             value={dados.tipo}
             onChange={(e) => setDados({ ...dados, tipo: e.target.value as DadosAvaliacao['tipo'] })}
-            opcoes={[{ valor: 'inicial', rotulo: 'Avaliação inicial' }, { valor: 'reavaliacao', rotulo: 'Reavaliação' }]}
+            opcoes={[{ valor: 'inicial', rotulo: t.pacientes.avaliacaoInicial }, { valor: 'reavaliacao', rotulo: t.pacientes.reavaliacao }]}
           />
         </div>
 
         <div className="-mx-4 mb-5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <div className="inline-flex min-w-max gap-1 rounded-lg bg-slate-100 p-1" role="tablist">
-            {ETAPAS.map((nome, i) => (
+            {av.etapas.map((nome, i) => (
               <button
                 key={nome}
                 type="button"
@@ -75,7 +84,7 @@ function Formulario({ inicial, avaliacaoId }: { inicial: DadosAvaliacao; avaliac
                 className={clsx('rounded-md px-3 py-1.5 text-sm font-medium', etapa === i ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900')}
               >
                 {i + 1}. {nome}
-                {nome === 'Testes' && dados.testes.length > 0 && <span className="ml-1.5 text-xs text-slate-500">({dados.testes.length})</span>}
+                {i === ultimaEtapa && dados.testes.length > 0 && <span className="ml-1.5 text-xs text-slate-500">({dados.testes.length})</span>}
               </button>
             ))}
           </div>
@@ -84,62 +93,62 @@ function Formulario({ inicial, avaliacaoId }: { inicial: DadosAvaliacao; avaliac
         {etapa === 0 && (
           <div className="space-y-6">
             <Cartao className="space-y-4">
-              <h2 className="font-semibold">Queixas</h2>
-              <AreaTexto rotulo="Queixa principal" value={dados.anamnese.queixaPrincipal} onChange={(e) => an('queixaPrincipal', e.target.value)} />
-              <AreaTexto rotulo="Queixas secundárias" value={dados.anamnese.queixasSecundarias} onChange={(e) => an('queixasSecundarias', e.target.value)} />
-              <AreaTexto rotulo="Histórico da queixa atual" rows={4} value={dados.anamnese.historicoQueixa} onChange={(e) => an('historicoQueixa', e.target.value)} />
-              <AreaTexto rotulo="Histórico de lesões / disfunções" value={dados.anamnese.historicoLesoes} onChange={(e) => an('historicoLesoes', e.target.value)} />
+              <h2 className="font-semibold">{av.queixas}</h2>
+              <AreaTexto rotulo={av.queixaPrincipal} value={dados.anamnese.queixaPrincipal} onChange={(e) => an('queixaPrincipal', e.target.value)} />
+              <AreaTexto rotulo={av.queixasSecundarias} value={dados.anamnese.queixasSecundarias} onChange={(e) => an('queixasSecundarias', e.target.value)} />
+              <AreaTexto rotulo={av.historicoQueixa} rows={4} value={dados.anamnese.historicoQueixa} onChange={(e) => an('historicoQueixa', e.target.value)} />
+              <AreaTexto rotulo={av.historicoLesoes} value={dados.anamnese.historicoLesoes} onChange={(e) => an('historicoLesoes', e.target.value)} />
             </Cartao>
             <Cartao className="space-y-4">
-              <h2 className="font-semibold">Fatores contextuais</h2>
+              <h2 className="font-semibold">{av.fatores}</h2>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Campo rotulo="Medicamentos" value={dados.anamnese.medicamentos} onChange={(e) => an('medicamentos', e.target.value)} />
-                <Campo rotulo="Comorbidades" value={dados.anamnese.comorbidades} onChange={(e) => an('comorbidades', e.target.value)} />
-                <Campo rotulo="Alimentação" value={dados.anamnese.alimentacao} onChange={(e) => an('alimentacao', e.target.value)} />
-                <Selecao rotulo="Etilismo / tabagismo" value={dados.anamnese.habitos} onChange={(e) => an('habitos', e.target.value)} opcoes={['', 'Não', 'Bebida alcoólica', 'Fuma', 'Ambos']} />
-                <Selecao rotulo="Nível de estresse" value={dados.anamnese.estresse} onChange={(e) => an('estresse', e.target.value)} opcoes={NIVEIS} />
-                <Selecao rotulo="Nível de ansiedade" value={dados.anamnese.ansiedade} onChange={(e) => an('ansiedade', e.target.value)} opcoes={NIVEIS} />
-                <EntradaNumero rotulo="Qualidade do sono (0–10)" min={0} max={10} valor={dados.anamnese.sonoQualidade} onChange={(v) => an('sonoQualidade', v)} />
-                <Campo rotulo="Média de horas de sono" value={dados.anamnese.sonoHoras} onChange={(e) => an('sonoHoras', e.target.value)} />
-                <Selecao rotulo="Acorda durante a noite?" value={dados.anamnese.sonoAcorda} onChange={(e) => an('sonoAcorda', e.target.value)} opcoes={['', 'Não', 'Às vezes', 'Com frequência']} />
+                <Campo rotulo={av.medicamentos} value={dados.anamnese.medicamentos} onChange={(e) => an('medicamentos', e.target.value)} />
+                <Campo rotulo={av.comorbidades} value={dados.anamnese.comorbidades} onChange={(e) => an('comorbidades', e.target.value)} />
+                <Campo rotulo={av.alimentacao} value={dados.anamnese.alimentacao} onChange={(e) => an('alimentacao', e.target.value)} />
+                <Selecao rotulo={av.habitos} value={dados.anamnese.habitos} onChange={(e) => an('habitos', e.target.value)} opcoes={opcoes(HABITOS)} />
+                <Selecao rotulo={av.estresse} value={dados.anamnese.estresse} onChange={(e) => an('estresse', e.target.value)} opcoes={opcoes(NIVEIS)} />
+                <Selecao rotulo={av.ansiedade} value={dados.anamnese.ansiedade} onChange={(e) => an('ansiedade', e.target.value)} opcoes={opcoes(NIVEIS)} />
+                <EntradaNumero rotulo={av.sonoQualidade} min={0} max={10} valor={dados.anamnese.sonoQualidade} onChange={(v) => an('sonoQualidade', v)} />
+                <Campo rotulo={av.sonoHoras} value={dados.anamnese.sonoHoras} onChange={(e) => an('sonoHoras', e.target.value)} />
+                <Selecao rotulo={av.sonoAcorda} value={dados.anamnese.sonoAcorda} onChange={(e) => an('sonoAcorda', e.target.value)} opcoes={opcoes(ACORDA)} />
               </div>
             </Cartao>
             <Cartao>
-              <AreaTexto rotulo="Objetivos e expectativas do paciente" value={dados.anamnese.expectativas} onChange={(e) => an('expectativas', e.target.value)} />
+              <AreaTexto rotulo={av.expectativas} value={dados.anamnese.expectativas} onChange={(e) => an('expectativas', e.target.value)} />
             </Cartao>
           </div>
         )}
 
         {etapa === 1 && (
           <Cartao className="space-y-4">
-            <h2 className="font-semibold">Atividade física / esporte</h2>
+            <h2 className="font-semibold">{av.atividade}</h2>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Campo rotulo="Atividade / modalidade" value={dados.esporte.modalidade} onChange={(e) => esp('modalidade', e.target.value)} />
-              <Campo rotulo="Início da prática" value={dados.esporte.inicio} onChange={(e) => esp('inicio', e.target.value)} />
-              <Selecao rotulo="Status atual" value={dados.esporte.status} onChange={(e) => esp('status', e.target.value)} opcoes={['', 'Ativo', 'Afastado', 'Retornando', 'Sedentário']} />
-              <Campo rotulo="Volume de treino semanal" value={dados.esporte.volume} onChange={(e) => esp('volume', e.target.value)} />
+              <Campo rotulo={av.modalidade} value={dados.esporte.modalidade} onChange={(e) => esp('modalidade', e.target.value)} />
+              <Campo rotulo={av.inicioPratica} value={dados.esporte.inicio} onChange={(e) => esp('inicio', e.target.value)} />
+              <Selecao rotulo={av.statusAtual} value={dados.esporte.status} onChange={(e) => esp('status', e.target.value)} opcoes={opcoes(STATUS_ESPORTE)} />
+              <Campo rotulo={av.volume} value={dados.esporte.volume} onChange={(e) => esp('volume', e.target.value)} />
             </div>
-            <AreaTexto rotulo="Observações" value={dados.esporte.obs} onChange={(e) => esp('obs', e.target.value)} />
+            <AreaTexto rotulo={av.observacoes} value={dados.esporte.obs} onChange={(e) => esp('obs', e.target.value)} />
           </Cartao>
         )}
 
         {etapa === 2 && (
           <div className="space-y-6">
             <Cartao>
-              <AreaTexto rotulo="Inspeção e palpação" rows={6} value={dados.exameFisico} onChange={(e) => setDados({ ...dados, exameFisico: e.target.value })} />
+              <AreaTexto rotulo={av.inspecao} rows={6} value={dados.exameFisico} onChange={(e) => setDados({ ...dados, exameFisico: e.target.value })} />
             </Cartao>
             <Cartao>
-              <h2 className="mb-4 font-semibold">Medidas</h2>
+              <h2 className="mb-4 font-semibold">{av.medidas}</h2>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <EntradaNumero rotulo="Peso" sufixo="kg" valor={dados.pesoKg} min={0} onChange={(v) => setDados({ ...dados, pesoKg: v })} />
-                <EntradaNumero rotulo="Altura" sufixo="cm" valor={dados.alturaCm} min={0} onChange={(v) => setDados({ ...dados, alturaCm: v })} />
+                <EntradaNumero rotulo={av.peso} sufixo="kg" valor={dados.pesoKg} min={0} onChange={(v) => setDados({ ...dados, pesoKg: v })} />
+                <EntradaNumero rotulo={av.altura} sufixo="cm" valor={dados.alturaCm} min={0} onChange={(v) => setDados({ ...dados, alturaCm: v })} />
                 <div className="col-span-2 self-end text-sm">
                   {valorImc ? (
-                    <span>IMC <strong className="tabular-nums">{valorImc.toLocaleString('pt-BR')}</strong> · {classificacaoImc(valorImc)}</span>
+                    <span>{av.imc} <strong className="tabular-nums">{formatarNumero(valorImc)}</strong> · {classificacaoImc(valorImc)}</span>
                   ) : (
-                    <span className="text-slate-400">IMC calculado com peso e altura.</span>
+                    <span className="text-slate-400">{av.imcAjuda}</span>
                   )}
-                  {paciente.nascimento && <span className="block text-xs text-slate-500">Idade na avaliação: {idadeEm(paciente.nascimento, dados.data || hoje())} anos</span>}
+                  {paciente.nascimento && <span className="block text-xs text-slate-500">{av.idadeAvaliacao(idadeEm(paciente.nascimento, dados.data || hoje()))}</span>}
                 </div>
               </div>
             </Cartao>
@@ -148,19 +157,19 @@ function Formulario({ inicial, avaliacaoId }: { inicial: DadosAvaliacao; avaliac
 
         {etapa === 3 && (
           <div className="space-y-6">
-            {dados.testes.length === 0 && <Cartao className="text-sm text-slate-500">Nenhum teste adicionado. Use o botão abaixo para escolher na biblioteca.</Cartao>}
-            {(Object.keys(ROTULO_CATEGORIA) as CategoriaTeste[]).map((cat) => {
-              const daCategoria = dados.testes.map((t, i) => ({ t, i })).filter(({ t }) => t.categoria === cat)
+            {dados.testes.length === 0 && <Cartao className="text-sm text-slate-500">{av.nenhumTeste}</Cartao>}
+            {CATEGORIAS.map((cat) => {
+              const daCategoria = dados.testes.map((x, i) => ({ x, i })).filter(({ x }) => x.categoria === cat)
               if (!daCategoria.length) return null
               return (
                 <section key={cat}>
-                  <h2 className="mb-2 text-sm font-semibold text-slate-700">{ROTULO_CATEGORIA[cat]}</h2>
+                  <h2 className="mb-2 text-sm font-semibold text-slate-700">{nomeCategoria(cat)}</h2>
                   <div className="space-y-3">
-                    {daCategoria.map(({ t, i }) => (
+                    {daCategoria.map(({ x, i }) => (
                       <LinhaTeste
-                        key={t.testeId}
-                        teste={t}
-                        onChange={(novo) => setDados((d) => ({ ...d, testes: d.testes.map((x, j) => (j === i ? novo : x)) }))}
+                        key={x.testeId}
+                        teste={x}
+                        onChange={(novo) => setDados((d) => ({ ...d, testes: d.testes.map((y, j) => (j === i ? novo : y)) }))}
                         onRemover={() => setDados((d) => ({ ...d, testes: d.testes.filter((_, j) => j !== i) }))}
                       />
                     ))}
@@ -169,16 +178,16 @@ function Formulario({ inicial, avaliacaoId }: { inicial: DadosAvaliacao; avaliac
               )
             })}
             <Botao variante="secundario" onClick={() => setSeletorAberto(true)}>
-              <Plus className="size-4" aria-hidden /> Adicionar teste
+              <Plus className="size-4" aria-hidden /> {av.adicionarTeste}
             </Botao>
           </div>
         )}
 
         <div className="sticky bottom-2 z-[5] mt-8 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur lg:bottom-4">
           {erro && <div className="w-full"><Alerta>{erro}</Alerta></div>}
-          {etapa > 0 && <Botao variante="secundario" onClick={() => setEtapa(etapa - 1)}>Anterior</Botao>}
-          {etapa < ETAPAS.length - 1 && <Botao variante="secundario" onClick={() => setEtapa(etapa + 1)}>Próximo</Botao>}
-          <Botao type="submit" className="ml-auto" carregando={salvando}>Salvar avaliação</Botao>
+          {etapa > 0 && <Botao variante="secundario" onClick={() => setEtapa(etapa - 1)}>{av.anterior}</Botao>}
+          {etapa < ultimaEtapa && <Botao variante="secundario" onClick={() => setEtapa(etapa + 1)}>{av.proximo}</Botao>}
+          <Botao type="submit" className="ml-auto" carregando={salvando}>{av.salvarAvaliacao}</Botao>
         </div>
       </form>
 
@@ -198,10 +207,12 @@ function Formulario({ inicial, avaliacaoId }: { inicial: DadosAvaliacao; avaliac
 export function FormAvaliacao() {
   const { avaliacaoId } = useParams()
   const { paciente, avaliacoes, carregandoAvaliacoes } = usePaciente()
+  const t = useT()
+  const av = t.avaliacao
 
   if (carregandoAvaliacoes) return <Carregando />
   const existente = avaliacaoId ? avaliacoes.find((a) => a.id === avaliacaoId) : undefined
-  if (avaliacaoId && !existente) return <Alerta>Avaliação não encontrada.</Alerta>
+  if (avaliacaoId && !existente) return <Alerta>{av.naoEncontrada}</Alerta>
 
   let inicial: DadosAvaliacao
   if (existente) {
@@ -215,14 +226,12 @@ export function FormAvaliacao() {
   return (
     <div>
       <Link to={`/pacientes/${paciente.id}/avaliacoes`} className="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900">
-        <ArrowLeft className="size-4" aria-hidden /> Avaliações
+        <ArrowLeft className="size-4" aria-hidden /> {av.avaliacoes}
       </Link>
-      <h2 className="mb-1 text-lg font-semibold">{existente ? `Avaliação de ${dataBR(existente.data)}` : inicial.tipo === 'reavaliacao' ? 'Nova reavaliação' : 'Nova avaliação'}</h2>
-      {!existente && avaliacoes[0] && (
-        <p className="mb-5 text-sm text-slate-500">
-          Os dados e a lista de testes da avaliação de {dataBR(avaliacoes[0].data)} foram trazidos para comparar. Os resultados dos testes estão em branco.
-        </p>
-      )}
+      <h2 className="mb-1 text-lg font-semibold">
+        {existente ? av.avaliacaoDe(formatarData(existente.data)) : inicial.tipo === 'reavaliacao' ? t.pacientes.novaReavaliacao : t.pacientes.novaAvaliacao}
+      </h2>
+      {!existente && avaliacoes[0] && <p className="mb-5 text-sm text-slate-500">{av.trazidos(formatarData(avaliacoes[0].data))}</p>}
       <Formulario key={avaliacaoId ?? 'nova'} inicial={inicial} avaliacaoId={avaliacaoId} />
     </div>
   )

@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import type { Avaliacao, Lado, ResultadoTeste } from './tipos'
 
 /** Idade em anos completos na data de referência ('AAAA-MM-DD'). */
@@ -16,12 +17,9 @@ export function imc(pesoKg: number | null, alturaCm: number | null): number | nu
 }
 
 export function classificacaoImc(valor: number): string {
-  if (valor < 18.5) return 'Abaixo do peso'
-  if (valor < 25) return 'Peso adequado'
-  if (valor < 30) return 'Sobrepeso'
-  if (valor < 35) return 'Obesidade grau I'
-  if (valor < 40) return 'Obesidade grau II'
-  return 'Obesidade grau III'
+  const limites = [18.5, 25, 30, 35, 40]
+  const i = limites.findIndex((l) => valor < l)
+  return t().avaliacao.classesImc[i < 0 ? limites.length : i]
 }
 
 export const LIMITE_ASSIMETRIA_PCT = 10

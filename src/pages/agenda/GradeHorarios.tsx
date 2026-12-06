@@ -6,7 +6,7 @@ import { posicionarNoDia } from '../../domain/agenda/calculos'
 import { hora, minutosDoDia, nomeDiaCurto, somarMinutos } from '../../domain/agenda/datas'
 import type { FasePlanejamento, SessaoAgenda } from '../../domain/agenda/tipos'
 import { faseNaData } from '../../domain/agenda/calculos'
-import { ROTULO_STATUS } from '../../domain/financeiro/tipos'
+import { useT } from '../../i18n'
 import { hoje } from '../../lib/datas'
 
 const ALTURA_HORA = 56 // px
@@ -30,10 +30,11 @@ export function GradeHorarios({
   onNovaSessao: (data: string, horario: string) => void
   onAbrirDia: (data: string) => void
 }) {
+  const t = useT()
   const [agora, setAgora] = useState(agoraMinutos)
   useEffect(() => {
-    const t = setInterval(() => setAgora(agoraMinutos()), 60_000)
-    return () => clearInterval(t)
+    const relogio = setInterval(() => setAgora(agoraMinutos()), 60_000)
+    return () => clearInterval(relogio)
   }, [])
 
   // Janela de 6h às 22h, ampliada se houver sessões fora dela.
@@ -62,13 +63,13 @@ export function GradeHorarios({
             const fase = faseNaData(fases, d)
             return (
               <div key={d} className="border-l border-slate-100 px-1 py-2 text-center">
-                <button type="button" onClick={() => onAbrirDia(d)} aria-label={`Abrir dia ${nomeDiaCurto(d)} ${Number(d.slice(8))}`} className="mx-auto flex flex-col items-center rounded-lg px-2 py-0.5 hover:bg-slate-100">
+                <button type="button" onClick={() => onAbrirDia(d)} aria-label={t.agenda.abrirDia(`${nomeDiaCurto(d)} ${Number(d.slice(8))}`)} className="mx-auto flex flex-col items-center rounded-lg px-2 py-0.5 hover:bg-slate-100">
                   <span className="text-xs text-slate-500">{nomeDiaCurto(d)}</span>
                   <span className={clsx('text-lg font-semibold leading-tight', d === dataHoje && 'flex size-8 items-center justify-center rounded-full bg-brand text-white')}>
                     {Number(d.slice(8))}
                   </span>
                 </button>
-                {fase && <div className="mt-1 truncate rounded bg-violet-50 px-1 py-0.5 text-[11px] text-violet-800" title={`Fase: ${fase.nome}`}>{fase.nome}</div>}
+                {fase && <div className="mt-1 truncate rounded bg-violet-50 px-1 py-0.5 text-[11px] text-violet-800" title={t.agenda.fase(fase.nome)}>{fase.nome}</div>}
               </div>
             )
           })}
@@ -110,14 +111,14 @@ export function GradeHorarios({
                       to={`/agenda/sessoes/${s.id}`}
                       className={clsx('absolute z-[1] overflow-hidden rounded-md border px-1.5 py-1 text-xs shadow-sm hover:z-[3] hover:shadow-md', estilo.bloco)}
                       style={{ top: topo + 1, height: altura, left: `calc(${(coluna / colunas) * 100}% + 2px)`, width: `calc(${100 / colunas}% - 4px)` }}
-                      title={`${hora(s.inicio)}–${hora(somarMinutos(s.inicio, s.duracaoMin))} · ${s.pacienteNome} · ${ROTULO_STATUS[s.status]}`}
+                      title={`${hora(s.inicio)}–${hora(somarMinutos(s.inicio, s.duracaoMin))} · ${s.pacienteNome} · ${t.comum.status[s.status]}`}
                     >
                       <span className="flex items-center gap-1 font-medium">
                         <Icone className="size-3 shrink-0" aria-hidden />
                         <span className="truncate">{s.pacienteNome}</span>
                       </span>
                       {altura > 34 && <span className="block truncate opacity-80">{hora(s.inicio)}–{hora(somarMinutos(s.inicio, s.duracaoMin))}</span>}
-                      <span className="sr-only">{ROTULO_STATUS[s.status]}</span>
+                      <span className="sr-only">{t.comum.status[s.status]}</span>
                     </Link>
                   )
                 })}

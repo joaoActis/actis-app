@@ -2,12 +2,11 @@ import clsx from 'clsx'
 import { Link } from 'react-router-dom'
 import { ESTILO_STATUS } from '../../agenda/status'
 import { faseNaData } from '../../domain/agenda/calculos'
-import { DIAS_SEMANA_CURTOS, gradeDoMes, hora } from '../../domain/agenda/datas'
+import { diasSemanaCurtos, gradeDoMes, hora } from '../../domain/agenda/datas'
 import type { FasePlanejamento, SessaoAgenda } from '../../domain/agenda/tipos'
-import { ROTULO_STATUS } from '../../domain/financeiro/tipos'
+import { useT } from '../../i18n'
 import { hoje } from '../../lib/datas'
 
-const CABECALHO = [...DIAS_SEMANA_CURTOS.slice(1), DIAS_SEMANA_CURTOS[0]] // Seg … Dom
 const MAX_VISIVEIS = 3
 
 export function VisaoMes({
@@ -23,7 +22,10 @@ export function VisaoMes({
   onAbrirDia: (data: string) => void
   onNovaSessao: (data: string, horario: string) => void
 }) {
+  const t = useT()
   const dataHoje = hoje()
+  const curtos = diasSemanaCurtos()
+  const CABECALHO = [...curtos.slice(1), curtos[0]] // Seg … Dom
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="grid grid-cols-7 border-b border-slate-200 text-center text-xs font-medium text-slate-500">
@@ -48,7 +50,7 @@ export function VisaoMes({
                   <button
                     type="button"
                     onClick={() => onAbrirDia(d)}
-                    aria-label={`Abrir dia ${d.slice(8)}`}
+                    aria-label={t.agenda.abrirDia(String(Number(d.slice(8))))}
                     className={clsx(
                       'flex size-7 items-center justify-center rounded-full text-sm hover:bg-slate-100',
                       d === dataHoje ? 'bg-brand font-semibold text-white hover:bg-brand-strong' : foraDoMes ? 'text-slate-400' : 'text-slate-700',
@@ -56,7 +58,7 @@ export function VisaoMes({
                   >
                     {Number(d.slice(8))}
                   </button>
-                  {fase && <span className="size-2 shrink-0 rounded-full bg-violet-400" title={`Fase: ${fase.nome}`} aria-label={`Fase: ${fase.nome}`} />}
+                  {fase && <span className="size-2 shrink-0 rounded-full bg-violet-400" title={t.agenda.fase(fase.nome)} aria-label={t.agenda.fase(fase.nome)} />}
                 </div>
                 <ul className="mt-0.5 space-y-0.5">
                   {doDia.slice(0, MAX_VISIVEIS).map((s) => {
@@ -66,7 +68,7 @@ export function VisaoMes({
                         <Link
                           to={`/agenda/sessoes/${s.id}`}
                           className={clsx('flex items-center gap-1 truncate rounded border px-1 py-0.5 text-[11px] leading-tight', ESTILO_STATUS[s.status].bloco)}
-                          title={`${hora(s.inicio)} · ${s.pacienteNome} · ${ROTULO_STATUS[s.status]}`}
+                          title={`${hora(s.inicio)} · ${s.pacienteNome} · ${t.comum.status[s.status]}`}
                         >
                           <Icone className="size-3 shrink-0" aria-hidden />
                           <span className="hidden tabular-nums sm:inline">{hora(s.inicio)}</span>
@@ -78,7 +80,7 @@ export function VisaoMes({
                   {doDia.length > MAX_VISIVEIS && (
                     <li>
                       <button type="button" onClick={() => onAbrirDia(d)} className="px-1 text-[11px] font-medium text-slate-600 hover:underline">
-                        +{doDia.length - MAX_VISIVEIS} mais
+                        {t.agenda.mais(doDia.length - MAX_VISIVEIS)}
                       </button>
                     </li>
                   )}

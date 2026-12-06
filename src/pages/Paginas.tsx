@@ -3,57 +3,60 @@ import { Link } from 'react-router-dom'
 import { useClinica } from '../clinica/ClinicaProvider'
 import { Alerta, Carregando } from '../components/form'
 import { Cartao, EmConstrucao, TituloPagina } from '../components/ui'
-import { nomeMes } from '../domain/agenda/datas'
 import { formatarReais } from '../domain/financeiro/dinheiro'
 import { caminhoFechamentos, type FechamentoDoc } from '../financeiro/servicoFinanceiro'
+import { localeAtual, useT } from '../i18n'
+import { formatarMesAno } from '../lib/datas'
 import { useColecao } from '../lib/useFirestore'
 
 export function Relatorios() {
   const { clinica, membro } = useClinica()
+  const t = useT()
+  const r = t.paginas.relatorios
   const dono = membro.papel === 'dono'
   const { dados: fechamentos, carregando } = useColecao<FechamentoDoc>(dono ? caminhoFechamentos(clinica.id) : null, 'mes', 'desc')
 
   return (
     <>
-      <TituloPagina titulo="Relatórios" descricao="Fechamentos mensais consolidados da clínica." />
+      <TituloPagina titulo={t.comum.nav.relatorios} descricao={r.descricao} />
       {!dono ? (
-        <Alerta tipo="info">Os relatórios financeiros são visíveis apenas para a responsável/o responsável pela clínica.</Alerta>
+        <Alerta tipo="info">{r.soDono}</Alerta>
       ) : carregando ? (
         <Carregando />
       ) : fechamentos.length === 0 ? (
         <Cartao>
           <p className="text-sm text-slate-600">
-            Nenhum mês fechado ainda. Cada mês é fechado automaticamente no dia {clinica.diaFechamento} do mês seguinte (ajustável em{' '}
-            <Link to="/configuracoes" className="underline">Ajustes</Link>).
+            {r.nenhumFechado(clinica.diaFechamento)}
+            <Link to="/configuracoes" className="underline">{t.comum.nav.ajustes}</Link>).
           </p>
         </Cartao>
       ) : (
         <Cartao className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <caption className="sr-only">Fechamentos mensais</caption>
+              <caption className="sr-only">{r.fechamentosMensais}</caption>
               <thead className="text-left text-xs text-slate-500">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Mês</th>
-                  <th className="px-3 py-3 text-right font-medium">Faturamento</th>
-                  <th className="px-3 py-3 text-right font-medium">Recebido</th>
-                  <th className="px-3 py-3 text-right font-medium">Despesas</th>
-                  <th className="px-3 py-3 text-right font-medium">Saldo de caixa</th>
-                  <th className="px-3 py-3 text-right font-medium">Comissões</th>
-                  <th className="px-3 py-3" aria-label="Abrir" />
+                  <th className="px-4 py-3 font-medium">{r.mes}</th>
+                  <th className="px-3 py-3 text-right font-medium">{r.faturamento}</th>
+                  <th className="px-3 py-3 text-right font-medium">{r.recebido}</th>
+                  <th className="px-3 py-3 text-right font-medium">{r.despesas}</th>
+                  <th className="px-3 py-3 text-right font-medium">{r.saldoCaixa}</th>
+                  <th className="px-3 py-3 text-right font-medium">{r.comissoes}</th>
+                  <th className="px-3 py-3" aria-label={r.abrir} />
                 </tr>
               </thead>
               <tbody>
                 {fechamentos.map((f) => (
                   <tr key={f.id} className="border-t border-slate-100 hover:bg-slate-50">
                     <td className="px-4 py-3">
-                      <Link to={`/financeiro?mes=${f.mes}`} className="flex items-center gap-2 font-medium first-letter:uppercase hover:underline">
+                      <Link to={`/financeiro?mes=${f.mes}`} className="flex items-center gap-2 font-medium hover:underline">
                         <Lock className="size-3.5 text-slate-400" aria-hidden />
-                        <span className="first-letter:uppercase">{nomeMes(f.mes)}/{f.mes.slice(0, 4)}</span>
+                        <span className="first-letter:uppercase">{formatarMesAno(f.mes)}</span>
                       </Link>
                       <div className="text-xs text-slate-500">
-                        {f.fechadoEm ? `Fechado em ${f.fechadoEm.toDate().toLocaleDateString('pt-BR')}` : 'Fechado'}
-                        {f.automatico ? ' · automático' : ''}
+                        {f.fechadoEm ? r.fechadoEm(f.fechadoEm.toDate().toLocaleDateString(localeAtual())) : r.fechado}
+                        {f.automatico ? r.automatico : ''}
                       </div>
                     </td>
                     <td className="px-3 py-3 text-right tabular-nums">{formatarReais(f.resumo.realizadoCentavos)}</td>
@@ -62,7 +65,7 @@ export function Relatorios() {
                     <td className="px-3 py-3 text-right tabular-nums">{formatarReais(f.resumo.saldoCaixaCentavos)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{formatarReais(f.resumo.comissoesCentavos)}</td>
                     <td className="px-3 py-3 text-right">
-                      <Link to={`/financeiro?mes=${f.mes}`} aria-label={`Abrir ${nomeMes(f.mes)}`} className="inline-flex text-slate-400 hover:text-slate-700">
+                      <Link to={`/financeiro?mes=${f.mes}`} aria-label={r.abrirMes(formatarMesAno(f.mes))} className="inline-flex text-slate-400 hover:text-slate-700">
                         <ChevronRight className="size-4" />
                       </Link>
                     </td>
@@ -74,7 +77,7 @@ export function Relatorios() {
         </Cartao>
       )}
       <div className="mt-6">
-        <EmConstrucao fase="Fase 5" itens={['Relatório financeiro mensal em PDF', 'Relatório de avaliação e evolução em PDF (com a logo da clínica no plano Personalizado)']} />
+        <EmConstrucao fase={r.fase5} itens={r.fase5Itens} />
       </div>
     </>
   )

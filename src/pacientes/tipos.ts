@@ -28,15 +28,9 @@ export const PACIENTE_VAZIO: DadosPaciente = {
   observacoes: '',
 }
 
-export const OPCOES_SEXO = [
-  { valor: '', rotulo: '—' },
-  { valor: 'F', rotulo: 'Feminino' },
-  { valor: 'M', rotulo: 'Masculino' },
-  { valor: 'O', rotulo: 'Outro' },
-]
-export const OPCOES_DOMINANCIA = ['', 'Destro(a)', 'Canhoto(a)', 'Ambidestro(a)']
+/** Valores gravados no banco; o nome exibido vem do dicionário (pacientes.sexos / pacientes.dominancias). */
+export const SEXOS = ['F', 'M', 'O']
+export const DOMINANCIAS = ['Destro(a)', 'Canhoto(a)', 'Ambidestro(a)']
 
-/** Texto exibido ao registrar o consentimento (versão 1). */
-export const TEXTO_CONSENTIMENTO =
-  'O paciente (ou responsável) autorizou o registro e o tratamento dos seus dados pessoais e de saúde para fins de avaliação e acompanhamento fisioterapêutico, conforme a LGPD.'
+/** Versão do texto de consentimento (o texto em cada idioma fica em i18n/textos/pacientes.ts). */
 export const VERSAO_CONSENTIMENTO = '1'

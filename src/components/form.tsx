@@ -12,6 +12,8 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react'
+import { t } from '../i18n'
+import { separadorDecimal } from '../i18n/idioma'
 
 const estiloEntrada =
   'block w-full rounded-lg border bg-white px-3 py-2.5 text-base sm:text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20'
@@ -68,12 +70,12 @@ export function EntradaNumero({
   max?: number
 }) {
   const id = useId()
-  const [texto, setTexto] = useState(valor == null ? '' : String(valor).replace('.', ','))
+  const [texto, setTexto] = useState(valor == null ? '' : String(valor).replace('.', separadorDecimal()))
   const ultimo = useRef(valor)
   useEffect(() => {
     if (valor !== ultimo.current) {
       ultimo.current = valor
-      setTexto(valor == null ? '' : String(valor).replace('.', ','))
+      setTexto(valor == null ? '' : String(valor).replace('.', separadorDecimal()))
     }
   }, [valor])
 
@@ -117,7 +119,8 @@ export function EntradaDinheiro({
   className?: string
 }) {
   const id = useId()
-  const formatar = (c: number | null) => (c == null ? '' : (c / 100).toFixed(2).replace('.', ','))
+  const sep = separadorDecimal()
+  const formatar = (c: number | null) => (c == null ? '' : (c / 100).toFixed(2).replace('.', sep))
   const [texto, setTexto] = useState(formatar(centavos))
   const ultimo = useRef(centavos)
   useEffect(() => {
@@ -130,8 +133,8 @@ export function EntradaDinheiro({
   function alterar(t: string) {
     const limpo = t.replace(/[^\d,.]/g, '')
     setTexto(limpo)
-    // "2.040,50" → 2040.50 ; "2040.5" → 2040.5
-    const normal = limpo.includes(',') ? limpo.replace(/\./g, '').replace(',', '.') : limpo
+    // pt/es: "2.040,50" → 2040.50 ; "2040.5" → 2040.5 · en: "2,040.50" → 2040.50
+    const normal = sep === ',' ? (limpo.includes(',') ? limpo.replace(/\./g, '').replace(',', '.') : limpo) : limpo.replace(/,/g, '')
     const n = normal === '' ? null : Number(normal)
     const c = n == null || Number.isNaN(n) ? null : Math.round(n * 100)
     ultimo.current = c
@@ -150,7 +153,7 @@ export function EntradaDinheiro({
           value={texto}
           onChange={(e) => alterar(e.target.value)}
           onBlur={() => setTexto(formatar(ultimo.current))}
-          placeholder="0,00"
+          placeholder={`0${sep}00`}
           className={clsx(estiloEntrada, 'border-slate-300 pl-10 tabular-nums')}
         />
       </div>
@@ -178,7 +181,7 @@ export function Modal({ aberto, onFechar, titulo, children, largura = 'max-w-2xl
         <div className="flex max-h-[85vh] flex-col">
           <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
             <h2 className="font-semibold">{titulo}</h2>
-            <button type="button" onClick={onFechar} aria-label="Fechar" className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100">
+            <button type="button" onClick={onFechar} aria-label={t().comum.acoes.fechar} className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100">
               <X className="size-5" />
             </button>
           </div>
@@ -268,7 +271,7 @@ export function Alerta({ tipo = 'erro', children }: { tipo?: 'erro' | 'sucesso' 
   )
 }
 
-export function Carregando({ texto = 'Carregando…' }: { texto?: string }) {
+export function Carregando({ texto = t().comum.carregando }: { texto?: string }) {
   return (
     <div className="flex h-full min-h-60 items-center justify-center gap-3 text-sm text-slate-500" role="status">
       <span className="size-5 animate-spin rounded-full border-2 border-slate-300 border-t-brand" aria-hidden />

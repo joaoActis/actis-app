@@ -1,6 +1,7 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthProvider'
 import { Portao } from './auth/Portao'
+import { IdiomaProvider } from './i18n'
 import { AbaAvaliacoes } from './pages/avaliacoes/AbaAvaliacoes'
 import { FormAvaliacao } from './pages/avaliacoes/FormAvaliacao'
 import { Configuracoes } from './pages/Configuracoes'
@@ -49,8 +50,10 @@ const router = createBrowserRouter([
 
 export default function App() {
   return (
-    <AuthProvider>
-      <RouterProvider router={router} />
-    </AuthProvider>
+    <IdiomaProvider>
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>
+    </IdiomaProvider>
   )
 }

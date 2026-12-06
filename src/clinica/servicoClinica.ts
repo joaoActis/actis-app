@@ -1,6 +1,7 @@
 import type { User } from 'firebase/auth'
 import { collection, doc, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage'
+import { t } from '../i18n'
 import { db, storage } from '../lib/firebase'
 import type { DadosClinicaEditaveis } from './tipos'
 
@@ -48,8 +49,9 @@ export async function atualizarClinica(clinicaId: string, dados: DadosClinicaEdi
 }
 
 export function validarArquivoLogo(arquivo: File): string | null {
-  if (!TIPOS_LOGO.includes(arquivo.type)) return 'Use uma imagem PNG, JPG ou WEBP.'
-  if (arquivo.size >= TAMANHO_MAX_LOGO) return 'A imagem precisa ter menos de 2 MB.'
+  const a = t().paginas.ajustes
+  if (!TIPOS_LOGO.includes(arquivo.type)) return a.logoTipoInvalido
+  if (arquivo.size >= TAMANHO_MAX_LOGO) return a.logoGrande
   return null
 }
 

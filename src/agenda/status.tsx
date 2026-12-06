@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { CalendarClock, CheckCircle2, CircleDashed, Repeat2, XCircle, type LucideIcon } from 'lucide-react'
-import { ROTULO_STATUS } from '../domain/financeiro/tipos'
+import { t } from '../i18n'
 import type { StatusSessao } from '../domain/agenda/tipos'
 
 /**
@@ -22,7 +22,7 @@ export function ChipStatus({ status, className }: { status: StatusSessao; classN
   return (
     <span className={clsx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium', chip, className)}>
       <Icone className="size-3.5" aria-hidden />
-      {ROTULO_STATUS[status]}
+      {t().comum.status[status]}
     </span>
   )
 }

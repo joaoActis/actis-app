@@ -1,19 +1,21 @@
 import clsx from 'clsx'
 import { Check } from 'lucide-react'
+import { useT } from '../i18n'
 import { CORES_SUGERIDAS, corLegivelComTextoBranco } from '../lib/cor'
 
 export function SeletorCor({ valor, onChange }: { valor: string; onChange: (cor: string) => void }) {
+  const a = useT().acesso
   const legivel = corLegivelComTextoBranco(valor)
   return (
     <fieldset>
-      <legend className="mb-1.5 block text-sm font-medium text-slate-700">Cor de destaque</legend>
+      <legend className="mb-1.5 block text-sm font-medium text-slate-700">{a.corDestaque}</legend>
       <div className="flex flex-wrap items-center gap-2">
         {CORES_SUGERIDAS.map((cor) => (
           <button
             key={cor}
             type="button"
             onClick={() => onChange(cor)}
-            aria-label={`Cor ${cor}`}
+            aria-label={a.cor(cor)}
             aria-pressed={valor.toLowerCase() === cor}
             className="flex size-9 items-center justify-center rounded-full ring-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
             style={{ backgroundColor: cor }}
@@ -27,14 +29,12 @@ export function SeletorCor({ valor, onChange }: { valor: string; onChange: (cor:
             value={valor}
             onChange={(e) => onChange(e.target.value)}
             className="size-9 cursor-pointer rounded-md border border-slate-300 bg-white p-0.5"
-            aria-label="Escolher outra cor"
+            aria-label={a.outraCor}
           />
-          Outra
+          {a.outra}
         </label>
       </div>
-      <p className={clsx('mt-1.5 text-xs', legivel ? 'text-slate-500' : 'text-red-600')}>
-        {legivel ? 'Usada em botões, menus e nos relatórios.' : 'Cor clara demais: o texto branco ficaria ilegível. Escolha um tom mais escuro.'}
-      </p>
+      <p className={clsx('mt-1.5 text-xs', legivel ? 'text-slate-500' : 'text-red-600')}>{legivel ? a.corUso : a.corIlegivel}</p>
     </fieldset>
   )
 }

@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import { dividirEmParcelas } from './dinheiro'
 import type { Pacote, Pagamento, Sessao, StatusSessao } from './tipos'
 
@@ -49,7 +50,7 @@ export function valoresParaNovasSessoes(pacote: Pick<Pacote, 'valorTotalCentavos
   const [base] = dividirEmParcelas(pacote.valorTotalCentavos, pacote.qtdSessoes)
   const livres = Math.max(pacote.qtdSessoes - valoresOcupados.length, 0)
   if (quantidade > livres) {
-    throw new Error(livres === 0 ? 'Este pacote não tem mais sessões disponíveis.' : `Este pacote só tem ${livres} sessão(ões) disponível(is).`)
+    throw new Error(livres === 0 ? t().agenda.pacoteSemVagas : t().agenda.pacotePoucasVagas(livres))
   }
   let soma = valoresOcupados.reduce((a, b) => a + b, 0)
   return Array.from({ length: quantidade }, (_, i) => {

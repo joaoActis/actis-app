@@ -1,7 +1,13 @@
-const formatador = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+import { localeAtual } from '../../i18n/idioma'
 
+const formatadores = new Map<string, Intl.NumberFormat>()
+
+/** Valor em reais no formato do idioma atual (R$ 1.800,00 · R$1,800.00). */
 export function formatarReais(centavos: number): string {
-  return formatador.format(centavos / 100)
+  const locale = localeAtual()
+  let f = formatadores.get(locale)
+  if (!f) formatadores.set(locale, (f = new Intl.NumberFormat(locale, { style: 'currency', currency: 'BRL' })))
+  return f.format(centavos / 100)
 }
 
 export function reaisParaCentavos(reais: number): number {

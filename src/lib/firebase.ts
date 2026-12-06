@@ -2,6 +2,7 @@ import { initializeApp } from 'firebase/app'
 import { connectAuthEmulator, getAuth } from 'firebase/auth'
 import { connectFirestoreEmulator, initializeFirestore } from 'firebase/firestore'
 import { connectStorageEmulator, getStorage } from 'firebase/storage'
+import { aoMudarIdioma } from '../i18n/idioma'
 
 export const EM_SIMULACAO = import.meta.env.VITE_USAR_EMULADORES === 'true'
 
@@ -23,7 +24,7 @@ const config = EM_SIMULACAO
 
 export const app = initializeApp(config)
 export const auth = getAuth(app)
-auth.languageCode = 'pt-BR'
+aoMudarIdioma((locale) => (auth.languageCode = locale))
 // Campos opcionais vazios (undefined) são simplesmente omitidos ao gravar.
 export const db = initializeFirestore(app, { ignoreUndefinedProperties: true })
 export const storage = getStorage(app)

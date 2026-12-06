@@ -7,6 +7,7 @@ import { useClinica } from '../clinica/ClinicaProvider'
 import { MarcaProduto } from '../components/MarcaProduto'
 import { visualPersonalizado } from '../config/produto'
 import { useFechamentoAutomatico } from '../financeiro/fechamentoAutomatico'
+import { useT } from '../i18n'
 import { EM_SIMULACAO } from '../lib/firebase'
 import { ITENS_NAV } from './navegacao'
 
@@ -39,13 +40,14 @@ function Marca({ escura }: { escura?: boolean }) {
 
 function Rodape() {
   const usuario = useUsuario()
+  const t = useT()
   return (
     <div className="flex items-center gap-2 border-t border-white/10 px-4 py-3">
       <div className="min-w-0 flex-1 text-xs">
         <div className="truncate font-medium text-slate-100">{usuario.displayName ?? usuario.email}</div>
-        <div className="truncate text-slate-400">{EM_SIMULACAO ? 'Modo de teste' : usuario.email}</div>
+        <div className="truncate text-slate-400">{EM_SIMULACAO ? t.comum.modoTeste : usuario.email}</div>
       </div>
-      <button onClick={() => sair()} title="Sair" aria-label="Sair" className="rounded-md p-2 text-slate-400 hover:bg-white/10 hover:text-white">
+      <button onClick={() => sair()} title={t.comum.acoes.sair} aria-label={t.comum.acoes.sair} className="rounded-md p-2 text-slate-400 hover:bg-white/10 hover:text-white">
         <LogOut className="size-4" />
       </button>
     </div>
@@ -54,6 +56,7 @@ function Rodape() {
 
 export function AppLayout() {
   useFechamentoAutomatico()
+  const t = useT()
   return (
     <div className="flex h-full">
       {/* Menu lateral: tablet deitado e computador */}
@@ -61,8 +64,8 @@ export function AppLayout() {
         <div className="px-5 py-5">
           <Marca escura />
         </div>
-        <nav className="flex flex-1 flex-col gap-0.5 px-3" aria-label="Principal">
-          {ITENS_NAV.map(({ para, rotulo, icone: Icone }) => (
+        <nav className="flex flex-1 flex-col gap-0.5 px-3" aria-label={t.comum.nav.principal}>
+          {ITENS_NAV.map(({ para, chave, icone: Icone }) => (
             <NavLink
               key={para}
               to={para}
@@ -77,7 +80,7 @@ export function AppLayout() {
               {({ isActive }) => (
                 <>
                   <Icone className={clsx('size-[18px]', isActive ? 'text-teal-300' : 'text-slate-400')} aria-hidden />
-                  {rotulo}
+                  {t.comum.nav[chave]}
                 </>
               )}
             </NavLink>
@@ -101,9 +104,9 @@ export function AppLayout() {
         {/* Barra inferior: celular e tablet em pé */}
         <nav
           className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
-          aria-label="Principal"
+          aria-label={t.comum.nav.principal}
         >
-          {ITENS_NAV.filter((i) => i.noCelular).map(({ para, rotulo, icone: Icone }) => (
+          {ITENS_NAV.filter((i) => i.noCelular).map(({ para, chave, icone: Icone }) => (
             <NavLink
               key={para}
               to={para}
@@ -113,7 +116,7 @@ export function AppLayout() {
               }
             >
               <Icone className="size-5" aria-hidden />
-              {rotulo}
+              {t.comum.nav[chave]}
             </NavLink>
           ))}
         </nav>

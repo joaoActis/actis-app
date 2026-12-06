@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import type { ReactNode } from 'react'
+import { t } from '../i18n'
 
 export function TituloPagina({ titulo, descricao, acoes }: { titulo: string; descricao?: string; acoes?: ReactNode }) {
   return (
@@ -30,7 +31,7 @@ export function Indicador({ rotulo, valor, detalhe, destaque }: { rotulo: string
 export function EmConstrucao({ fase, itens }: { fase: string; itens: string[] }) {
   return (
     <Cartao className="border-dashed">
-      <div className="text-sm font-medium text-slate-700">Em construção — {fase}</div>
+      <div className="text-sm font-medium text-slate-700">{t().comum.emConstrucao(fase)}</div>
       <ul className="mt-3 space-y-1.5 text-sm text-slate-600">
         {itens.map((i) => (
           <li key={i} className="flex gap-2">

@@ -1,5 +1,6 @@
 import { addDoc, collection, deleteDoc, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
 import type { DadosAvaliacao, DefinicaoTeste } from '../domain/avaliacao/tipos'
+import { t } from '../i18n'
 import { hoje } from '../lib/datas'
 import { db } from '../lib/firebase'
 import { VERSAO_CONSENTIMENTO, type DadosPaciente } from './tipos'
@@ -22,9 +23,10 @@ function limpar(d: DadosPaciente): DadosPaciente {
 
 export function validarPaciente(d: DadosPaciente): Partial<Record<keyof DadosPaciente, string>> {
   const erros: Partial<Record<keyof DadosPaciente, string>> = {}
-  if (d.nome.trim().length < 2) erros.nome = 'Informe o nome do paciente.'
-  if (d.nascimento && d.nascimento > hoje()) erros.nascimento = 'Data no futuro.'
-  if (d.email.trim() && !/^\S+@\S+\.\S+$/.test(d.email.trim())) erros.email = 'E-mail inválido.'
+  const p = t().pacientes
+  if (d.nome.trim().length < 2) erros.nome = p.informeNome
+  if (d.nascimento && d.nascimento > hoje()) erros.nascimento = p.dataFutura
+  if (d.email.trim() && !/^\S+@\S+\.\S+$/.test(d.email.trim())) erros.email = p.emailInvalido
   return erros
 }
 

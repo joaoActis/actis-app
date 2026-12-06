@@ -5,23 +5,21 @@ import { mensagemDeErro } from '../../auth/autenticacao'
 import { useClinica } from '../../clinica/ClinicaProvider'
 import { Alerta, Botao, Campo, Modal, Selecao } from '../../components/form'
 import { BIBLIOTECA_PADRAO } from '../../domain/avaliacao/biblioteca'
-import { ROTULO_CATEGORIA, type CategoriaTeste, type DefinicaoTeste, type TipoResultado } from '../../domain/avaliacao/tipos'
+import type { CategoriaTeste, DefinicaoTeste, TipoResultado } from '../../domain/avaliacao/tipos'
+import { localeAtual, useT } from '../../i18n'
 import { useColecao } from '../../lib/useFirestore'
 import { caminhoTestes, criarTestePersonalizado } from '../../pacientes/servicoPacientes'
+import { CATEGORIAS, nomeCategoria, nomeRegiao, nomeTeste, nomeUnidade } from './rotulos'
 
-const CATEGORIAS = Object.keys(ROTULO_CATEGORIA) as CategoriaTeste[]
-const ROTULO_TIPO: Record<TipoResultado, string> = {
-  bilateral: 'Número para cada lado (D e E)',
-  qualitativo: 'Positivo/Negativo para cada lado',
-  unico: 'Um único número',
-}
+const TIPOS: TipoResultado[] = ['bilateral', 'qualitativo', 'unico']
 
-function normalizar(t: string) {
-  return t.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[̀-ͯ]/g, '')
+function normalizar(texto: string) {
+  return texto.toLocaleLowerCase(localeAtual()).normalize('NFD').replace(/[̀-ͯ]/g, '')
 }
 
 function NovoTeste({ onCriado }: { onCriado: (t: DefinicaoTeste) => void }) {
   const { clinica } = useClinica()
+  const av = useT().avaliacao
   const [nome, setNome] = useState('')
   const [categoria, setCategoria] = useState<CategoriaTeste>('funcional')
   const [tipo, setTipo] = useState<TipoResultado>('bilateral')
@@ -33,19 +31,19 @@ function NovoTeste({ onCriado }: { onCriado: (t: DefinicaoTeste) => void }) {
   async function criar(ev: FormEvent) {
     ev.preventDefault()
     ev.stopPropagation()
-    if (nome.trim().length < 2) return setErro('Informe o nome do teste.')
-    if (tipo !== 'qualitativo' && !unidade.trim()) return setErro('Informe a unidade (ex.: °, cm, s, reps).')
+    if (nome.trim().length < 2) return setErro(av.informeNomeTeste)
+    if (tipo !== 'qualitativo' && !unidade.trim()) return setErro(av.informeUnidade)
     setSalvando(true)
     setErro(null)
     try {
-      const t = await criarTestePersonalizado(clinica.id, {
+      const novo = await criarTestePersonalizado(clinica.id, {
         nome,
         categoria,
         regiao: 'Personalizados',
         tipo,
         ...(tipo !== 'qualitativo' ? { unidade: unidade.trim(), melhor } : {}),
       })
-      onCriado(t)
+      onCriado(novo)
     } catch (e) {
       setErro(mensagemDeErro(e))
       setSalvando(false)
@@ -54,20 +52,20 @@ function NovoTeste({ onCriado }: { onCriado: (t: DefinicaoTeste) => void }) {
 
   return (
     <form onSubmit={criar} className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4" noValidate>
-      <div className="text-sm font-medium">Criar teste personalizado</div>
-      <Campo rotulo="Nome do teste" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={80} />
+      <div className="text-sm font-medium">{av.criarPersonalizado}</div>
+      <Campo rotulo={av.nomeTeste} value={nome} onChange={(e) => setNome(e.target.value)} maxLength={80} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Selecao rotulo="Categoria" value={categoria} onChange={(e) => setCategoria(e.target.value as CategoriaTeste)} opcoes={CATEGORIAS.map((c) => ({ valor: c, rotulo: ROTULO_CATEGORIA[c] }))} />
-        <Selecao rotulo="Tipo de resultado" value={tipo} onChange={(e) => setTipo(e.target.value as TipoResultado)} opcoes={(Object.keys(ROTULO_TIPO) as TipoResultado[]).map((t) => ({ valor: t, rotulo: ROTULO_TIPO[t] }))} />
+        <Selecao rotulo={av.categoria} value={categoria} onChange={(e) => setCategoria(e.target.value as CategoriaTeste)} opcoes={CATEGORIAS.map((c) => ({ valor: c, rotulo: nomeCategoria(c) }))} />
+        <Selecao rotulo={av.tipoResultado} value={tipo} onChange={(e) => setTipo(e.target.value as TipoResultado)} opcoes={TIPOS.map((x) => ({ valor: x, rotulo: av.tipos[x] }))} />
         {tipo !== 'qualitativo' && (
           <>
-            <Campo rotulo="Unidade" value={unidade} onChange={(e) => setUnidade(e.target.value)} placeholder="°, cm, s, reps, kg…" maxLength={12} />
-            <Selecao rotulo="Melhor resultado" value={melhor} onChange={(e) => setMelhor(e.target.value as 'maior' | 'menor')} opcoes={[{ valor: 'maior', rotulo: 'Quanto maior, melhor' }, { valor: 'menor', rotulo: 'Quanto menor, melhor (tempo)' }]} />
+            <Campo rotulo={av.unidade} value={unidade} onChange={(e) => setUnidade(e.target.value)} placeholder="°, cm, s, reps, kg…" maxLength={12} />
+            <Selecao rotulo={av.melhorResultado} value={melhor} onChange={(e) => setMelhor(e.target.value as 'maior' | 'menor')} opcoes={[{ valor: 'maior', rotulo: av.maiorMelhor }, { valor: 'menor', rotulo: av.menorMelhor }]} />
           </>
         )}
       </div>
       {erro && <Alerta>{erro}</Alerta>}
-      <Botao type="submit" carregando={salvando}>Criar e adicionar</Botao>
+      <Botao type="submit" carregando={salvando}>{av.criarAdicionar}</Botao>
     </form>
   )
 }
@@ -84,6 +82,7 @@ export function SeletorTeste({
   onEscolher: (t: DefinicaoTeste) => void
 }) {
   const { clinica } = useClinica()
+  const av = useT().avaliacao
   const { dados: personalizados } = useColecao<DefinicaoTeste>(aberto ? caminhoTestes(clinica.id) : null, 'nome')
   const [busca, setBusca] = useState('')
   const [categoria, setCategoria] = useState<CategoriaTeste | 'todas'>('todas')
@@ -91,18 +90,20 @@ export function SeletorTeste({
 
   const grupos = useMemo(() => {
     const termo = normalizar(busca.trim())
-    const todos = [...BIBLIOTECA_PADRAO, ...personalizados.map((t) => ({ ...t, personalizado: true, regiao: 'Personalizados' }))]
-    const filtrados = todos.filter((t) => (categoria === 'todas' || t.categoria === categoria) && (!termo || normalizar(t.nome).includes(termo)))
+    const todos = [...BIBLIOTECA_PADRAO, ...personalizados.map((x) => ({ ...x, personalizado: true, regiao: 'Personalizados' }))]
+    const filtrados = todos.filter(
+      (x) => (categoria === 'todas' || x.categoria === categoria) && (!termo || normalizar(nomeTeste(x)).includes(termo) || normalizar(x.nome).includes(termo)),
+    )
     const mapa = new Map<string, DefinicaoTeste[]>()
-    for (const t of filtrados) {
-      const chave = `${ROTULO_CATEGORIA[t.categoria]} · ${t.regiao}`
-      mapa.set(chave, [...(mapa.get(chave) ?? []), t])
+    for (const x of filtrados) {
+      const chave = `${nomeCategoria(x.categoria)} · ${nomeRegiao(x.regiao)}`
+      mapa.set(chave, [...(mapa.get(chave) ?? []), x])
     }
     return [...mapa.entries()]
   }, [busca, categoria, personalizados])
 
   return (
-    <Modal aberto={aberto} onFechar={onFechar} titulo="Adicionar teste">
+    <Modal aberto={aberto} onFechar={onFechar} titulo={av.adicionarTeste}>
       <div className="space-y-4">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
@@ -110,8 +111,8 @@ export function SeletorTeste({
             type="search"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar teste"
-            aria-label="Buscar teste"
+            placeholder={av.buscarTeste}
+            aria-label={av.buscarTeste}
             className="block w-full rounded-lg border border-slate-300 py-2.5 pl-9 pr-3 text-base focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 sm:text-sm"
           />
         </div>
@@ -123,7 +124,7 @@ export function SeletorTeste({
               onClick={() => setCategoria(c)}
               className={clsx('rounded-full border px-3 py-1 text-xs font-medium', categoria === c ? 'border-brand bg-brand text-white' : 'border-slate-300 text-slate-600 hover:bg-slate-50')}
             >
-              {c === 'todas' ? 'Todas' : ROTULO_CATEGORIA[c]}
+              {c === 'todas' ? av.todas : nomeCategoria(c)}
             </button>
           ))}
         </div>
@@ -132,23 +133,23 @@ export function SeletorTeste({
           <section key={titulo}>
             <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-slate-500">{titulo}</h3>
             <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-              {testes.map((t) => {
-                const ja = jaAdicionados.has(t.id)
+              {testes.map((x) => {
+                const ja = jaAdicionados.has(x.id)
                 return (
-                  <li key={t.id}>
+                  <li key={x.id}>
                     <button
                       type="button"
                       disabled={ja}
-                      onClick={() => onEscolher(t)}
+                      onClick={() => onEscolher(x)}
                       className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-slate-50 disabled:cursor-default disabled:text-slate-400 disabled:hover:bg-transparent"
                     >
                       <span>
-                        {t.nome}
+                        {nomeTeste(x)}
                         <span className="ml-2 text-xs text-slate-400">
-                          {t.tipo === 'qualitativo' ? 'D/E · qualitativo' : `${t.tipo === 'bilateral' ? 'D/E · ' : ''}${t.unidade}`}
+                          {x.tipo === 'qualitativo' ? `${av.lados} · ${av.qualitativo}` : `${x.tipo === 'bilateral' ? `${av.lados} · ` : ''}${nomeUnidade(x.unidade)}`}
                         </span>
                       </span>
-                      {ja ? <Check className="size-4" aria-label="Já adicionado" /> : <Plus className="size-4 text-brand" aria-hidden />}
+                      {ja ? <Check className="size-4" aria-label={av.jaAdicionado} /> : <Plus className="size-4 text-brand" aria-hidden />}
                     </button>
                   </li>
                 )
@@ -156,18 +157,18 @@ export function SeletorTeste({
             </ul>
           </section>
         ))}
-        {grupos.length === 0 && <p className="text-sm text-slate-500">Nenhum teste encontrado.</p>}
+        {grupos.length === 0 && <p className="text-sm text-slate-500">{av.nenhumEncontrado}</p>}
 
         {criando ? (
           <NovoTeste
-            onCriado={(t) => {
+            onCriado={(novo) => {
               setCriando(false)
-              onEscolher(t)
+              onEscolher(novo)
             }}
           />
         ) : (
           <Botao variante="secundario" onClick={() => setCriando(true)}>
-            <Plus className="size-4" aria-hidden /> Criar teste personalizado
+            <Plus className="size-4" aria-hidden /> {av.criarPersonalizado}
           </Botao>
         )}
       </div>

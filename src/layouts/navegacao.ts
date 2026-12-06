@@ -1,18 +1,20 @@
 import { CalendarDays, Home, Settings, Users, Wallet, FileText, type LucideIcon } from 'lucide-react'
+import type { Dicionario } from '../i18n'
 
 export interface ItemNav {
   para: string
-  rotulo: string
+  /** Chave do nome em comum.nav (traduzido). */
+  chave: Exclude<keyof Dicionario['comum']['nav'], 'principal'>
   icone: LucideIcon
   /** Aparece na barra inferior do celular. */
   noCelular: boolean
 }
 
 export const ITENS_NAV: ItemNav[] = [
-  { para: '/', rotulo: 'Início', icone: Home, noCelular: true },
-  { para: '/agenda', rotulo: 'Agenda', icone: CalendarDays, noCelular: true },
-  { para: '/pacientes', rotulo: 'Pacientes', icone: Users, noCelular: true },
-  { para: '/financeiro', rotulo: 'Financeiro', icone: Wallet, noCelular: true },
-  { para: '/relatorios', rotulo: 'Relatórios', icone: FileText, noCelular: false },
-  { para: '/configuracoes', rotulo: 'Ajustes', icone: Settings, noCelular: true },
+  { para: '/', chave: 'inicio', icone: Home, noCelular: true },
+  { para: '/agenda', chave: 'agenda', icone: CalendarDays, noCelular: true },
+  { para: '/pacientes', chave: 'pacientes', icone: Users, noCelular: true },
+  { para: '/financeiro', chave: 'financeiro', icone: Wallet, noCelular: true },
+  { para: '/relatorios', chave: 'relatorios', icone: FileText, noCelular: false },
+  { para: '/configuracoes', chave: 'ajustes', icone: Settings, noCelular: true },
 ]

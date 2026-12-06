@@ -2,13 +2,6 @@
 
 export type CategoriaTeste = 'ortopedico' | 'flexibilidade' | 'funcional' | 'demais'
 
-export const ROTULO_CATEGORIA: Record<CategoriaTeste, string> = {
-  ortopedico: 'Testes ortopédicos',
-  flexibilidade: 'Flexibilidade / mobilidade',
-  funcional: 'Testes funcionais',
-  demais: 'Demais testes funcionais',
-}
-
 /**
  * - qualitativo: resultado por lado (ex.: Positivo/Negativo) + dor 0–10 por lado
  * - bilateral: número por lado (D e E), com cálculo de déficit entre os lados

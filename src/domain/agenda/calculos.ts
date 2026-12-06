@@ -1,3 +1,4 @@
+import { t } from '../../i18n'
 import { adicionarDias, diaDaSemana, inicioDaSemana, minutosDoDia } from './datas'
 import type { FasePlanejamento, SessaoAgenda } from './tipos'
 
@@ -9,9 +10,9 @@ export const MAX_SESSOES_SERIE = 60
  * Ex.: 12 sessões, seg/qua/sex → 3x por semana durante 4 semanas.
  */
 export function gerarSerie(dataInicio: string, diasSemana: number[], horario: string, quantidade: number): string[] {
-  if (!diasSemana.length) throw new Error('Escolha pelo menos um dia da semana.')
+  if (!diasSemana.length) throw new Error(t().agenda.escolhaDia)
   if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > MAX_SESSOES_SERIE) {
-    throw new Error(`A quantidade de sessões deve ser entre 1 e ${MAX_SESSOES_SERIE}.`)
+    throw new Error(t().agenda.qtdSerie(MAX_SESSOES_SERIE))
   }
   const dias = new Set(diasSemana)
   const resultado: string[] = []

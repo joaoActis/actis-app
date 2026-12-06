@@ -9,24 +9,10 @@ export type StatusSessao =
   | 'falta_nao_cobrada'
   | 'remarcada' // a sessão foi movida; a nova data é outra sessão
 
-export const ROTULO_STATUS: Record<StatusSessao, string> = {
-  agendada: 'Agendada',
-  realizada: 'Realizada',
-  falta_cobrada: 'Falta/desmarcação cobrada',
-  falta_nao_cobrada: 'Falta não cobrada',
-  remarcada: 'Remarcada',
-}
+// Os nomes exibidos de status, formas de pagamento e categorias ficam em src/i18n/textos/comum.ts.
 
 export type FormaPagamento = 'pix' | 'dinheiro' | 'cartao_credito' | 'cartao_debito' | 'transferencia' | 'outro'
-
-export const ROTULO_FORMA: Record<FormaPagamento, string> = {
-  pix: 'Pix',
-  dinheiro: 'Dinheiro',
-  cartao_credito: 'Cartão de crédito',
-  cartao_debito: 'Cartão de débito',
-  transferencia: 'Transferência',
-  outro: 'Outro',
-}
+export const FORMAS_PAGAMENTO: FormaPagamento[] = ['pix', 'dinheiro', 'cartao_credito', 'cartao_debito', 'transferencia', 'outro']
 
 /** Dinheiro recebido de um paciente (de um pacote ou de sessões avulsas). */
 export interface Pagamento {
@@ -59,7 +45,8 @@ export interface Sessao {
   remarcadaParaId?: string
 }
 
-export const CATEGORIAS_DESPESA = ['Aluguel', 'Equipe', 'Materiais e equipamentos', 'Impostos e taxas', 'Marketing', 'Sistemas e assinaturas', 'Contas (luz, água, internet)', 'Outros'] as const
+/** Valores gravados no banco (em português); a tradução para exibir é feita pela chave. */
+export const CATEGORIAS_DESPESA =['Aluguel', 'Equipe', 'Materiais e equipamentos', 'Impostos e taxas', 'Marketing', 'Sistemas e assinaturas', 'Contas (luz, água, internet)', 'Outros'] as const
 
 export interface Despesa {
   id: string

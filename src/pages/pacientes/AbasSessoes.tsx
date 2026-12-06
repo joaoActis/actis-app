@@ -12,7 +12,10 @@ import { Cartao } from '../../components/ui'
 import { cargaDaSessao, cargaPorSemana, faseNaData, sessaoRealizada } from '../../domain/agenda/calculos'
 import { adicionarDias, hora, nomeDiaCurto } from '../../domain/agenda/datas'
 import { PLANEJAMENTO_VAZIO, type FasePlanejamento, type Planejamento, type SessaoAgenda } from '../../domain/agenda/tipos'
-import { dataBR, dataCurta, hoje } from '../../lib/datas'
+import { localeAtual, t as textos, useT } from '../../i18n'
+import { formatarData, dataCurta, hoje } from '../../lib/datas'
+
+const num = (v: number) => v.toLocaleString(localeAtual())
 import { useDocumento } from '../../lib/useFirestore'
 import { ModalAgendar, type PedidoAgendamento } from '../agenda/ModalAgendar'
 import { usePaciente } from './PerfilPaciente'
@@ -22,6 +25,7 @@ import { usePaciente } from './PerfilPaciente'
 function ItemSessao({ s }: { s: SessaoAgenda }) {
   const data = s.inicio.slice(0, 10)
   const carga = cargaDaSessao(s.pse, s.duracaoMin)
+  const tp = useT().pacientes
   return (
     <li>
       <Link to={`/agenda/sessoes/${s.id}`} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 hover:border-slate-300 hover:bg-slate-50">
@@ -38,12 +42,12 @@ function ItemSessao({ s }: { s: SessaoAgenda }) {
           {s.evolucaoTexto ? (
             <p className="mt-1 line-clamp-2 text-sm text-slate-700">{s.evolucaoTexto}</p>
           ) : (
-            sessaoRealizada(s) && <p className="mt-1 text-sm text-amber-700">Evolução ainda não registrada</p>
+            sessaoRealizada(s) && <p className="mt-1 text-sm text-amber-700">{tp.evolucaoPendente}</p>
           )}
           <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-500">
-            {s.prescricao?.length > 0 && <span>{s.prescricao.length} exercício{s.prescricao.length > 1 ? 's' : ''}</span>}
-            {(s.dorAntes != null || s.dorDepois != null) && <span>Dor {s.dorAntes ?? '—'} → {s.dorDepois ?? '—'}</span>}
-            {carga != null && <span>Carga {carga} UA</span>}
+            {s.prescricao?.length > 0 && <span>{tp.nExercicios(s.prescricao.length)}</span>}
+            {(s.dorAntes != null || s.dorDepois != null) && <span>{tp.dor(String(s.dorAntes ?? '—'), String(s.dorDepois ?? '—'))}</span>}
+            {carga != null && <span>{tp.cargaUA(num(carga))}</span>}
           </p>
         </div>
         <ChevronRight className="mt-1 size-4 shrink-0 text-slate-400" aria-hidden />
@@ -57,6 +61,7 @@ export function AbaEvolucoes() {
   const { paciente } = usePaciente()
   const { dados: sessoes, carregando } = useSessoesPaciente(clinica.id, paciente.id)
   const [pedido, setPedido] = useState<PedidoAgendamento | null>(null)
+  const tp = useT().pacientes
   const agora = `${hoje()}T00:00`
   const proximas = sessoes.filter((s) => s.status === 'agendada' && s.inicio >= agora).reverse()
   const historico = sessoes.filter((s) => !(s.status === 'agendada' && s.inicio >= agora) && s.status !== 'remarcada')
@@ -66,27 +71,27 @@ export function AbaEvolucoes() {
     <div className="space-y-6">
       <div className="flex flex-wrap gap-2">
         <Botao onClick={() => setPedido({ data: hoje(), horario: '08:00', pacienteId: paciente.id })} disabled={!paciente.ativo}>
-          <CalendarPlus className="size-4" aria-hidden /> Agendar sessões
+          <CalendarPlus className="size-4" aria-hidden /> {tp.agendarSessoes}
         </Botao>
         <Link to={`/agenda?paciente=${paciente.id}`} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium hover:bg-slate-50">
-          <CalendarDays className="size-4" aria-hidden /> Ver na agenda
+          <CalendarDays className="size-4" aria-hidden /> {tp.verNaAgenda}
         </Link>
       </div>
 
       {proximas.length > 0 && (
         <section>
-          <h2 className="mb-2 font-semibold">Próximas sessões ({proximas.length})</h2>
+          <h2 className="mb-2 font-semibold">{tp.proximas(proximas.length)}</h2>
           <ul className="space-y-2">{proximas.slice(0, 5).map((s) => <ItemSessao key={s.id} s={s} />)}</ul>
-          {proximas.length > 5 && <p className="mt-2 text-sm text-slate-500">e mais {proximas.length - 5} na agenda.</p>}
+          {proximas.length > 5 && <p className="mt-2 text-sm text-slate-500">{tp.eMais(proximas.length - 5)}</p>}
         </section>
       )}
 
       <section>
-        <h2 className="mb-2 font-semibold">Histórico de sessões</h2>
+        <h2 className="mb-2 font-semibold">{tp.historico}</h2>
         {historico.length ? (
           <ul className="space-y-2">{historico.map((s) => <ItemSessao key={s.id} s={s} />)}</ul>
         ) : (
-          <p className="text-sm text-slate-500">Nenhuma sessão passada. As evoluções e prescrições aparecem aqui conforme as sessões forem registradas.</p>
+          <p className="text-sm text-slate-500">{tp.semHistorico}</p>
         )}
       </section>
 
@@ -123,7 +128,7 @@ function ponto(forma: 'circulo' | 'quadrado', cor: string, r: number) {
 function rotuloUltimo(total: number) {
   return function R({ x, y, value, index }: { x?: number | string; y?: number | string; value?: unknown; index?: number }) {
     if (index !== total - 1 || value == null) return null
-    return <text x={Number(x) + 10} y={Number(y)} dy={4} fontSize={12} fill="#191919" fontWeight={600}>{String(value).replace('.', ',')}</text>
+    return <text x={Number(x) + 10} y={Number(y)} dy={4} fontSize={12} fill="#191919" fontWeight={600}>{num(Number(value))}</text>
   }
 }
 
@@ -132,11 +137,12 @@ interface PontoDor { id: string; data: string; antes: number | null; depois: num
 function DicaDor({ active, payload }: TooltipContentProps<number, string>) {
   if (!active || !payload?.length) return null
   const p = payload[0].payload as PontoDor
+  const tp = textos().pacientes
   return (
     <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
-      <div className="mb-1 font-medium">{dataBR(p.data)}</div>
-      <div className="flex items-center gap-2"><Marcador forma="circulo" cor={COR_ANTES} /> Antes: <strong>{p.antes ?? '—'}</strong></div>
-      <div className="flex items-center gap-2"><Marcador forma="quadrado" cor={COR_DEPOIS} /> Depois: <strong>{p.depois ?? '—'}</strong></div>
+      <div className="mb-1 font-medium">{formatarData(p.data)}</div>
+      <div className="flex items-center gap-2"><Marcador forma="circulo" cor={COR_ANTES} /> {tp.antes}: <strong>{p.antes ?? '—'}</strong></div>
+      <div className="flex items-center gap-2"><Marcador forma="quadrado" cor={COR_DEPOIS} /> {tp.depois}: <strong>{p.depois ?? '—'}</strong></div>
     </div>
   )
 }
@@ -146,9 +152,9 @@ function DicaCarga({ active, payload }: TooltipContentProps<number, string>) {
   const p = payload[0].payload as { semana: string; carga: number; sessoes: number }
   return (
     <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
-      <div className="mb-1 font-medium">Semana de {dataBR(p.semana)}</div>
-      <div>Carga: <strong>{p.carga.toLocaleString('pt-BR')} UA</strong></div>
-      <div className="text-slate-500">{p.sessoes} sessão(ões)</div>
+      <div className="mb-1 font-medium">{textos().pacientes.semanaDe(formatarData(p.semana))}</div>
+      <div>{textos().pacientes.carga}: <strong>{num(p.carga)} {textos().pacientes.ua}</strong></div>
+      <div className="text-slate-500">{textos().pacientes.nSessoes(p.sessoes)}</div>
     </div>
   )
 }
@@ -157,6 +163,7 @@ export function AbaDorCarga() {
   const { clinica } = useClinica()
   const { paciente } = usePaciente()
   const { dados: sessoes, carregando } = useSessoesPaciente(clinica.id, paciente.id)
+  const tp = useT().pacientes
   if (carregando) return <Carregando />
 
   const realizadas = sessoes.filter(sessaoRealizada).slice().reverse()
@@ -171,17 +178,17 @@ export function AbaDorCarga() {
       <Cartao>
         <figure>
           <figcaption className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="font-medium">Dor por sessão (0–10)</span>
+            <span className="font-medium">{tp.dorPorSessao}</span>
             <span className="flex items-center gap-4 text-xs" style={{ color: TINTA }}>
-              <span className="flex items-center gap-1.5"><Marcador forma="circulo" cor={COR_ANTES} /> Antes</span>
-              <span className="flex items-center gap-1.5"><Marcador forma="quadrado" cor={COR_DEPOIS} /> Depois</span>
+              <span className="flex items-center gap-1.5"><Marcador forma="circulo" cor={COR_ANTES} /> {tp.antes}</span>
+              <span className="flex items-center gap-1.5"><Marcador forma="quadrado" cor={COR_DEPOIS} /> {tp.depois}</span>
             </span>
           </figcaption>
           {dor.length === 0 ? (
-            <p className="text-sm text-slate-500">Registre a dor antes e depois nas sessões realizadas para ver o gráfico.</p>
+            <p className="text-sm text-slate-500">{tp.semDor}</p>
           ) : (
             <>
-              <div className="h-60 w-full" role="img" aria-label="Gráfico da dor antes e depois de cada sessão. Os valores estão na tabela abaixo.">
+              <div className="h-60 w-full" role="img" aria-label={tp.graficoDor}>
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={dor} margin={{ top: 12, right: 36, bottom: 4, left: 0 }}>
                     <CartesianGrid vertical={false} stroke="#ececec" />
@@ -198,14 +205,14 @@ export function AbaDorCarga() {
                 </ResponsiveContainer>
               </div>
               <table className="mt-4 w-full text-sm">
-                <caption className="sr-only">Dor antes e depois por sessão</caption>
+                <caption className="sr-only">{tp.tabelaDor}</caption>
                 <thead className="text-left text-xs text-slate-500">
-                  <tr><th className="py-2 pr-4 font-medium">Data</th><th className="py-2 pr-4 text-right font-medium">Antes</th><th className="py-2 text-right font-medium">Depois</th></tr>
+                  <tr><th className="py-2 pr-4 font-medium">{tp.data}</th><th className="py-2 pr-4 text-right font-medium">{tp.antes}</th><th className="py-2 text-right font-medium">{tp.depois}</th></tr>
                 </thead>
                 <tbody>
                   {dor.slice().reverse().map((p) => (
                     <tr key={p.id} className="border-t border-slate-100">
-                      <td className="py-2 pr-4">{dataBR(p.data)}</td>
+                      <td className="py-2 pr-4">{formatarData(p.data)}</td>
                       <td className="py-2 pr-4 text-right tabular-nums">{p.antes ?? '—'}</td>
                       <td className="py-2 text-right tabular-nums">{p.depois ?? '—'}</td>
                     </tr>
@@ -219,13 +226,13 @@ export function AbaDorCarga() {
 
       <Cartao>
         <figure>
-          <figcaption className="mb-1 font-medium">Carga semanal (UA)</figcaption>
-          <p className="mb-3 text-xs text-slate-500">Soma de PSE × minutos das sessões realizadas em cada semana (segunda a domingo).</p>
+          <figcaption className="mb-1 font-medium">{tp.cargaSemanal}</figcaption>
+          <p className="mb-3 text-xs text-slate-500">{tp.cargaExplicacao}</p>
           {carga.length === 0 ? (
-            <p className="text-sm text-slate-500">Registre a PSE nas sessões realizadas para ver a carga.</p>
+            <p className="text-sm text-slate-500">{tp.semCarga}</p>
           ) : (
             <>
-              <div className="h-60 w-full" role="img" aria-label="Gráfico de barras da carga semanal. Os valores estão na tabela abaixo.">
+              <div className="h-60 w-full" role="img" aria-label={tp.graficoCarga}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={carga} margin={{ top: 20, right: 8, bottom: 4, left: 0 }}>
                     <CartesianGrid vertical={false} stroke="#ececec" />
@@ -239,16 +246,16 @@ export function AbaDorCarga() {
                 </ResponsiveContainer>
               </div>
               <table className="mt-4 w-full text-sm">
-                <caption className="sr-only">Carga por semana</caption>
+                <caption className="sr-only">{tp.tabelaCarga}</caption>
                 <thead className="text-left text-xs text-slate-500">
-                  <tr><th className="py-2 pr-4 font-medium">Semana de</th><th className="py-2 pr-4 text-right font-medium">Sessões</th><th className="py-2 text-right font-medium">Carga</th></tr>
+                  <tr><th className="py-2 pr-4 font-medium">{tp.semanaDeCol}</th><th className="py-2 pr-4 text-right font-medium">{tp.sessoes}</th><th className="py-2 text-right font-medium">{tp.carga}</th></tr>
                 </thead>
                 <tbody>
                   {carga.slice().reverse().map((c) => (
                     <tr key={c.semana} className="border-t border-slate-100">
-                      <td className="py-2 pr-4">{dataBR(c.semana)} a {dataBR(adicionarDias(c.semana, 6))}</td>
+                      <td className="py-2 pr-4">{tp.intervalo(formatarData(c.semana), formatarData(adicionarDias(c.semana, 6)))}</td>
                       <td className="py-2 pr-4 text-right tabular-nums">{c.sessoes}</td>
-                      <td className="py-2 text-right tabular-nums">{c.carga.toLocaleString('pt-BR')} UA</td>
+                      <td className="py-2 text-right tabular-nums">{num(c.carga)} {tp.ua}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -264,7 +271,7 @@ export function AbaDorCarga() {
 function rotuloBarraUltima(total: number) {
   return function R({ x, y, width, value, index }: { x?: number | string; y?: number | string; width?: number | string; value?: unknown; index?: number }) {
     if (index !== total - 1 || value == null) return null
-    return <text x={Number(x) + Number(width) / 2} y={Number(y) - 6} textAnchor="middle" fontSize={12} fill="#191919" fontWeight={600}>{Number(value).toLocaleString('pt-BR')}</text>
+    return <text x={Number(x) + Number(width) / 2} y={Number(y) - 6} textAnchor="middle" fontSize={12} fill="#191919" fontWeight={600}>{num(Number(value))}</text>
   }
 }
 
@@ -287,6 +294,7 @@ function FormPlanejamento({ inicial }: { inicial: Planejamento }) {
   const { clinica } = useClinica()
   const { paciente } = usePaciente()
   const usuario = useUsuario()
+  const tp = useT().pacientes
   const [p, setP] = useState(inicial)
   const [base, setBase] = useState(inicial)
   const [salvando, setSalvando] = useState(false)
@@ -311,7 +319,7 @@ function FormPlanejamento({ inicial }: { inicial: Planejamento }) {
     ev.preventDefault()
     const invalida = p.fases.findIndex((f) => !f.nome.trim() || !f.inicio || !f.fim || f.fim < f.inicio)
     if (invalida >= 0) {
-      setMensagem({ tipo: 'erro', texto: `Fase ${invalida + 1}: preencha o nome e verifique se o fim é depois do início.` })
+      setMensagem({ tipo: 'erro', texto: tp.faseInvalida(invalida + 1) })
       return
     }
     setSalvando(true)
@@ -320,9 +328,9 @@ function FormPlanejamento({ inicial }: { inicial: Planejamento }) {
       await salvarPlanejamento(clinica.id, paciente.id, usuario.uid, final)
       setP(final)
       setBase(final)
-      setMensagem({ tipo: 'sucesso', texto: 'Planejamento salvo.' })
+      setMensagem({ tipo: 'sucesso', texto: tp.planejamentoSalvo })
     } catch {
-      setMensagem({ tipo: 'erro', texto: 'Não foi possível salvar. Tente novamente.' })
+      setMensagem({ tipo: 'erro', texto: tp.erroSalvar })
     } finally {
       setSalvando(false)
     }
@@ -332,36 +340,36 @@ function FormPlanejamento({ inicial }: { inicial: Planejamento }) {
     <form onSubmit={salvar} className="space-y-6">
       {faseAtual && (
         <Alerta tipo="info">
-          Fase atual: <strong>{faseAtual.nome}</strong> ({dataBR(faseAtual.inicio)} a {dataBR(faseAtual.fim)})
+          {tp.faseAtual} <strong>{faseAtual.nome}</strong> ({tp.intervalo(formatarData(faseAtual.inicio), formatarData(faseAtual.fim))})
         </Alerta>
       )}
       <Cartao>
-        <h2 className="mb-3 font-semibold">Metas</h2>
+        <h2 className="mb-3 font-semibold">{tp.metas}</h2>
         <div className="grid gap-4 lg:grid-cols-3">
-          <AreaTexto rotulo="Curto prazo" rows={4} value={p.metaCurto} onChange={(e) => set({ metaCurto: e.target.value })} maxLength={5000} />
-          <AreaTexto rotulo="Médio prazo" rows={4} value={p.metaMedio} onChange={(e) => set({ metaMedio: e.target.value })} maxLength={5000} />
-          <AreaTexto rotulo="Longo prazo" rows={4} value={p.metaLongo} onChange={(e) => set({ metaLongo: e.target.value })} maxLength={5000} />
+          <AreaTexto rotulo={tp.curto} rows={4} value={p.metaCurto} onChange={(e) => set({ metaCurto: e.target.value })} maxLength={5000} />
+          <AreaTexto rotulo={tp.medio} rows={4} value={p.metaMedio} onChange={(e) => set({ metaMedio: e.target.value })} maxLength={5000} />
+          <AreaTexto rotulo={tp.longo} rows={4} value={p.metaLongo} onChange={(e) => set({ metaLongo: e.target.value })} maxLength={5000} />
         </div>
       </Cartao>
 
       <Cartao>
-        <h2 className="font-semibold">Fases do tratamento</h2>
-        <p className="mb-3 text-sm text-slate-500">As fases aparecem na agenda quando você filtra por este paciente.</p>
-        {p.fases.length === 0 && <p className="mb-3 rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">Nenhuma fase cadastrada.</p>}
+        <h2 className="font-semibold">{tp.fases}</h2>
+        <p className="mb-3 text-sm text-slate-500">{tp.fasesNota}</p>
+        {p.fases.length === 0 && <p className="mb-3 rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">{tp.semFases}</p>}
         <ol className="space-y-3">
           {p.fases.map((f, i) => (
             <li key={f.id} className="rounded-xl border border-slate-200 p-3">
               <div className="flex items-end gap-2">
-                <Campo rotulo={`Fase ${i + 1}`} value={f.nome} onChange={(e) => setFase(i, { nome: e.target.value })} placeholder="Ex.: Controle de dor e mobilidade" maxLength={120} className="min-w-0 flex-1" />
-                <button type="button" onClick={() => set({ fases: p.fases.filter((_, j) => j !== i) })} aria-label={`Remover fase ${i + 1}`} className="mb-0.5 rounded-lg p-2.5 text-slate-500 hover:bg-red-50 hover:text-red-700">
+                <Campo rotulo={tp.fase(i + 1)} value={f.nome} onChange={(e) => setFase(i, { nome: e.target.value })} placeholder={tp.exFase} maxLength={120} className="min-w-0 flex-1" />
+                <button type="button" onClick={() => set({ fases: p.fases.filter((_, j) => j !== i) })} aria-label={tp.removerFase(i + 1)} className="mb-0.5 rounded-lg p-2.5 text-slate-500 hover:bg-red-50 hover:text-red-700">
                   <Trash2 className="size-4" />
                 </button>
               </div>
               <div className="mt-2 grid grid-cols-2 gap-3">
-                <Campo rotulo="Início" type="date" value={f.inicio} onChange={(e) => setFase(i, { inicio: e.target.value })} />
-                <Campo rotulo="Fim" type="date" value={f.fim} onChange={(e) => setFase(i, { fim: e.target.value })} erro={f.fim && f.inicio && f.fim < f.inicio ? 'O fim deve ser depois do início.' : undefined} />
+                <Campo rotulo={tp.inicio} type="date" value={f.inicio} onChange={(e) => setFase(i, { inicio: e.target.value })} />
+                <Campo rotulo={tp.fim} type="date" value={f.fim} onChange={(e) => setFase(i, { fim: e.target.value })} erro={f.fim && f.inicio && f.fim < f.inicio ? tp.fimAntes : undefined} />
               </div>
-              <AreaTexto rotulo="Objetivos e critérios para avançar" rows={2} value={f.objetivos} onChange={(e) => setFase(i, { objetivos: e.target.value })} maxLength={3000} className="mt-2" />
+              <AreaTexto rotulo={tp.objetivos} rows={2} value={f.objetivos} onChange={(e) => setFase(i, { objetivos: e.target.value })} maxLength={3000} className="mt-2" />
             </li>
           ))}
         </ol>
@@ -374,7 +382,7 @@ function FormPlanejamento({ inicial }: { inicial: Planejamento }) {
             set({ fases: [...p.fases, novaFase(ultima ? adicionarDias(ultima.fim, 1) : hoje())] })
           }}
         >
-          <Plus className="size-4" aria-hidden /> Adicionar fase
+          <Plus className="size-4" aria-hidden /> {tp.adicionarFase}
         </Botao>
       </Cartao>
 
@@ -382,9 +390,9 @@ function FormPlanejamento({ inicial }: { inicial: Planejamento }) {
         {mensagem ? (
           <span role="status" className={mensagem.tipo === 'erro' ? 'text-sm text-red-700' : 'text-sm text-emerald-700'}>{mensagem.texto}</span>
         ) : (
-          alterado && <span className="text-sm text-amber-700">Alterações não salvas</span>
+          alterado && <span className="text-sm text-amber-700">{tp.naoSalvas}</span>
         )}
-        <Botao type="submit" carregando={salvando} disabled={!alterado}>Salvar planejamento</Botao>
+        <Botao type="submit" carregando={salvando} disabled={!alterado}>{tp.salvarPlanejamento}</Botao>
       </div>
     </form>
   )

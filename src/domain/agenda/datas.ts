@@ -1,3 +1,5 @@
+import { t } from '../../i18n'
+
 // Datas como texto local: 'AAAA-MM-DD' e 'AAAA-MM-DDTHH:mm'.
 // Os cálculos usam UTC internamente só para evitar efeitos de fuso/horário de verão.
 
@@ -50,14 +52,12 @@ export function adicionarMeses(mes: string, n: number): string {
   return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`
 }
 
-const DIAS_CURTOS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
-const DIAS_LONGOS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado']
-const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
-
-export const nomeDiaCurto = (data: string) => DIAS_CURTOS[diaDaSemana(data)]
-export const nomeDiaLongo = (data: string) => DIAS_LONGOS[diaDaSemana(data)]
-export const nomeMes = (mes: string) => MESES[Number(mes.slice(5, 7)) - 1]
-export const DIAS_SEMANA_CURTOS = DIAS_CURTOS
+// Nomes de dias e meses vêm do idioma atual.
+export const nomeDiaCurto = (data: string) => t().comum.datas.diasCurtos[diaDaSemana(data)]
+export const nomeDiaLongo = (data: string) => t().comum.datas.diasLongos[diaDaSemana(data)]
+export const nomeMes = (mes: string) => t().comum.datas.meses[Number(mes.slice(5, 7)) - 1]
+/** Dom … Sáb (índice 0 = domingo). */
+export const diasSemanaCurtos = () => t().comum.datas.diasCurtos
 
 /** Minutos desde 00:00 de 'AAAA-MM-DDTHH:mm'. */
 export function minutosDoDia(dataHora: string): number {
