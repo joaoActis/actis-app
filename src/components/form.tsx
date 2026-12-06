@@ -1,5 +1,139 @@
 import clsx from 'clsx'
-import { forwardRef, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
+import { X } from 'lucide-react'
+import {
+  forwardRef,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react'
+
+const estiloEntrada =
+  'block w-full rounded-lg border bg-white px-3 py-2.5 text-base sm:text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20'
+
+export function AreaTexto({ rotulo, className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { rotulo: string }) {
+  const id = useId()
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700">{rotulo}</label>
+      <textarea id={id} rows={3} {...props} className={clsx(estiloEntrada, 'border-slate-300')} />
+    </div>
+  )
+}
+
+export function Selecao({
+  rotulo,
+  opcoes,
+  className,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement> & { rotulo: string; opcoes: (string | { valor: string; rotulo: string })[] }) {
+  const id = useId()
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700">{rotulo}</label>
+      <select id={id} {...props} className={clsx(estiloEntrada, 'border-slate-300')}>
+        {opcoes.map((o) => {
+          const { valor, rotulo: r } = typeof o === 'string' ? { valor: o, rotulo: o || '—' } : o
+          return <option key={valor} value={valor}>{r}</option>
+        })}
+      </select>
+    </div>
+  )
+}
+
+/**
+ * Número que aceita vírgula ou ponto (teclado numérico de celular brasileiro).
+ * `valor` nulo = vazio.
+ */
+export function EntradaNumero({
+  valor,
+  onChange,
+  rotulo,
+  sufixo,
+  className,
+  min,
+  max,
+}: {
+  valor: number | null | undefined
+  onChange: (v: number | null) => void
+  rotulo: string
+  sufixo?: string
+  className?: string
+  min?: number
+  max?: number
+}) {
+  const id = useId()
+  const [texto, setTexto] = useState(valor == null ? '' : String(valor).replace('.', ','))
+  const ultimo = useRef(valor)
+  useEffect(() => {
+    if (valor !== ultimo.current) {
+      ultimo.current = valor
+      setTexto(valor == null ? '' : String(valor).replace('.', ','))
+    }
+  }, [valor])
+
+  function alterar(t: string) {
+    const limpo = t.replace(/[^\d,.-]/g, '')
+    setTexto(limpo)
+    const n = limpo === '' ? null : Number(limpo.replace(',', '.'))
+    const final = n == null || Number.isNaN(n) ? null : Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n))
+    ultimo.current = final
+    onChange(final)
+  }
+
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="mb-1 block text-xs font-medium text-slate-600">{rotulo}</label>
+      <div className="relative">
+        <input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          value={texto}
+          onChange={(e) => alterar(e.target.value)}
+          className={clsx(estiloEntrada, 'border-slate-300 tabular-nums', sufixo && 'pr-12')}
+        />
+        {sufixo && <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-slate-400">{sufixo}</span>}
+      </div>
+    </div>
+  )
+}
+
+/** Janela sobreposta (fecha com Esc ou no X). */
+export function Modal({ aberto, onFechar, titulo, children, largura = 'max-w-2xl' }: { aberto: boolean; onFechar: () => void; titulo: string; children: ReactNode; largura?: string }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    if (aberto && !d.open) d.showModal()
+    if (!aberto && d.open) d.close()
+  }, [aberto])
+  return (
+    <dialog
+      ref={ref}
+      onClose={onFechar}
+      onCancel={onFechar}
+      className={clsx('m-auto w-[calc(100%-1.5rem)] rounded-2xl border border-slate-200 p-0 shadow-xl backdrop:bg-slate-900/40', largura)}
+    >
+      {aberto && (
+        <div className="flex max-h-[85vh] flex-col">
+          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+            <h2 className="font-semibold">{titulo}</h2>
+            <button type="button" onClick={onFechar} aria-label="Fechar" className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100">
+              <X className="size-5" />
+            </button>
+          </div>
+          <div className="overflow-y-auto px-5 py-4">{children}</div>
+        </div>
+      )}
+    </dialog>
+  )
+}
 
 export function Botao({
   variante = 'primario',
@@ -7,11 +141,13 @@ export function Botao({
   className,
   children,
   disabled,
+  type = 'button', // só envia o formulário quando pedido explicitamente (type="submit")
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variante?: 'primario' | 'secundario' | 'texto'; carregando?: boolean }) {
   return (
     <button
       {...props}
+      type={type}
       disabled={disabled || carregando}
       className={clsx(
         'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',

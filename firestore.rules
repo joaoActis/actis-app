@@ -30,6 +30,29 @@ service cloud.firestore {
         && d.diaFechamento is int && d.diaFechamento >= 1 && d.diaFechamento <= 31
         && (d.get('logoUrl', null) == null || (d.logoUrl is string && d.logoUrl.size() < 2048));
     }
+    function dataValida(d) {
+      return d is string && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+    function pacienteValido(d) {
+      return d.keys().hasOnly(['nome', 'nascimento', 'sexo', 'telefone', 'email', 'ocupacao', 'domMMSS', 'domMMII',
+                               'observacoes', 'ativo', 'consentimento', 'criadoPor', 'criadoEm', 'atualizadoEm'])
+        && d.nome is string && d.nome.size() >= 2 && d.nome.size() <= 120
+        && (d.nascimento == null || dataValida(d.nascimento))
+        && d.ativo is bool
+        && d.consentimento is map
+        && d.observacoes is string && d.observacoes.size() <= 5000
+        && d.atualizadoEm == request.time;
+    }
+    function avaliacaoValida(d) {
+      return d.keys().hasOnly(['data', 'tipo', 'anamnese', 'esporte', 'exameFisico', 'pesoKg', 'alturaCm', 'testes',
+                               'criadoPor', 'criadoEm', 'atualizadoEm'])
+        && dataValida(d.data)
+        && d.tipo in ['inicial', 'reavaliacao']
+        && d.anamnese is map && d.esporte is map
+        && d.exameFisico is string && d.exameFisico.size() <= 20000
+        && d.testes is list && d.testes.size() <= 200
+        && d.atualizadoEm == request.time;
+    }
 
     // Perfil do usuário: aponta para a clínica dele. Criado uma única vez, no cadastro da clínica.
     match /usuarios/{uid} {
@@ -70,6 +93,43 @@ service cloud.firestore {
           && request.resource.data.criadoEm == request.time;
         // Convites e edição de equipe ganham regras quando a função de equipe for criada.
         allow update, delete: if false;
+      }
+
+      // ── Pacientes (dados de saúde) ─────────────────────────────
+      match /pacientes/{pid} {
+        allow read: if membroAtivo(cid);
+        allow create: if membroAtivo(cid)
+          && pacienteValido(request.resource.data)
+          && request.resource.data.consentimento.aceito == true
+          && request.resource.data.criadoPor == request.auth.uid
+          && request.resource.data.criadoEm == request.time;
+        allow update: if membroAtivo(cid)
+          && pacienteValido(request.resource.data)
+          && request.resource.data.consentimento == resource.data.consentimento
+          && request.resource.data.criadoPor == resource.data.criadoPor
+          && request.resource.data.criadoEm == resource.data.criadoEm;
+        // Exclusão definitiva (direito do titular na LGPD) será feita por uma rotina no servidor.
+        allow delete: if false;
+
+        match /avaliacoes/{aid} {
+          allow read: if membroAtivo(cid);
+          allow create: if membroAtivo(cid) && avaliacaoValida(request.resource.data)
+            && request.resource.data.criadoPor == request.auth.uid;
+          allow update: if membroAtivo(cid) && avaliacaoValida(request.resource.data)
+            && request.resource.data.criadoPor == resource.data.criadoPor;
+          allow delete: if membroAtivo(cid);
+        }
+      }
+
+      // Testes personalizados da biblioteca da clínica.
+      match /testes/{tid} {
+        allow read: if membroAtivo(cid);
+        allow create, update: if membroAtivo(cid)
+          && request.resource.data.keys().hasOnly(['nome', 'categoria', 'regiao', 'tipo', 'unidade', 'melhor', 'opcoes', 'referencia', 'criadoEm'])
+          && request.resource.data.nome is string && request.resource.data.nome.size() >= 2 && request.resource.data.nome.size() <= 80
+          && request.resource.data.categoria in ['ortopedico', 'flexibilidade', 'funcional', 'demais']
+          && request.resource.data.tipo in ['qualitativo', 'bilateral', 'unico'];
+        allow delete: if membroAtivo(cid);
       }
     }
   }

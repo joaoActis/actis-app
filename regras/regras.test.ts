@@ -14,7 +14,8 @@ let env: RulesTestEnvironment
 
 beforeAll(async () => {
   env = await initializeTestEnvironment({
-    projectId: 'demo-fisio',
+    // Projeto separado do usado no app, para os testes nunca apagarem dados de teste manuais.
+    projectId: 'demo-regras',
     firestore: { rules: readFileSync('firestore.rules', 'utf8') },
     storage: { rules: readFileSync('storage.rules', 'utf8') },
   })
@@ -114,6 +115,82 @@ describe('edição pela dona', () => {
     await assertFails(updateDoc(doc(ana, 'clinicas', 'clinica-a'), { diaFechamento: 0 }))
     await assertFails(deleteDoc(doc(ana, 'clinicas', 'clinica-a')))
     await assertFails(updateDoc(doc(ana, 'usuarios', 'ana'), { clinicaId: 'outra' }))
+  })
+})
+
+function dadosPaciente(uid: string, extra: Record<string, unknown> = {}) {
+  return {
+    nome: 'Maria Teste',
+    nascimento: '1988-06-12',
+    sexo: 'F',
+    telefone: '',
+    email: '',
+    ocupacao: '',
+    domMMSS: '',
+    domMMII: '',
+    observacoes: '',
+    ativo: true,
+    consentimento: { aceito: true, versao: '1', registradoEm: serverTimestamp() },
+    criadoPor: uid,
+    criadoEm: serverTimestamp(),
+    atualizadoEm: serverTimestamp(),
+    ...extra,
+  }
+}
+
+function dadosAvaliacao(uid: string, extra: Record<string, unknown> = {}) {
+  return {
+    data: '2026-12-01',
+    tipo: 'inicial',
+    anamnese: { queixaPrincipal: 'Dor no joelho' },
+    esporte: {},
+    exameFisico: '',
+    pesoKg: null,
+    alturaCm: null,
+    testes: [{ testeId: 'dorsi', nome: 'Dorsiflexão', categoria: 'flexibilidade', tipo: 'bilateral', d: 32, e: 38 }],
+    criadoPor: uid,
+    criadoEm: serverTimestamp(),
+    atualizadoEm: serverTimestamp(),
+    ...extra,
+  }
+}
+
+describe('pacientes e avaliações', () => {
+  beforeEach(prepararClinicaDaAna)
+  const caminho = 'clinicas/clinica-a/pacientes/p1'
+
+  it('dona cadastra paciente com consentimento e registra avaliação', async () => {
+    const ana = fs(env.authenticatedContext('ana'))
+    await assertSucceeds(setDoc(doc(ana, caminho), dadosPaciente('ana')))
+    await assertSucceeds(setDoc(doc(ana, caminho, 'avaliacoes', 'a1'), dadosAvaliacao('ana')))
+    await assertSucceeds(getDoc(doc(ana, caminho, 'avaliacoes', 'a1')))
+  })
+
+  it('exige o consentimento LGPD no cadastro e impede alterá-lo depois', async () => {
+    const ana = fs(env.authenticatedContext('ana'))
+    await assertFails(setDoc(doc(ana, caminho), dadosPaciente('ana', { consentimento: { aceito: false } })))
+    await assertSucceeds(setDoc(doc(ana, caminho), dadosPaciente('ana')))
+    await assertFails(updateDoc(doc(ana, caminho), { consentimento: { aceito: false }, atualizadoEm: serverTimestamp() }))
+  })
+
+  it('outra clínica não lê nem grava pacientes e avaliações da Ana', async () => {
+    await assertSucceeds(setDoc(doc(fs(env.authenticatedContext('ana')), caminho), dadosPaciente('ana')))
+    await assertSucceeds(setDoc(doc(fs(env.authenticatedContext('ana')), caminho, 'avaliacoes', 'a1'), dadosAvaliacao('ana')))
+    const bruno = fs(env.authenticatedContext('bruno'))
+    await assertFails(getDoc(doc(bruno, caminho)))
+    await assertFails(getDoc(doc(bruno, caminho, 'avaliacoes', 'a1')))
+    await assertFails(setDoc(doc(bruno, 'clinicas/clinica-a/pacientes/p2'), dadosPaciente('bruno')))
+    await assertFails(updateDoc(doc(bruno, caminho), { nome: 'X', atualizadoEm: serverTimestamp() }))
+  })
+
+  it('recusa dados inválidos e exclusão direta de paciente', async () => {
+    const ana = fs(env.authenticatedContext('ana'))
+    await assertFails(setDoc(doc(ana, caminho), dadosPaciente('ana', { nome: 'M' })))
+    await assertFails(setDoc(doc(ana, caminho), dadosPaciente('ana', { cpf: '000' })))
+    await assertFails(setDoc(doc(ana, caminho), dadosPaciente('ana', { nascimento: '12/06/1988' })))
+    await assertSucceeds(setDoc(doc(ana, caminho), dadosPaciente('ana')))
+    await assertFails(deleteDoc(doc(ana, caminho)))
+    await assertFails(setDoc(doc(ana, caminho, 'avaliacoes', 'a2'), dadosAvaliacao('ana', { data: 'ontem' })))
   })
 })
 

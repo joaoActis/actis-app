@@ -1,0 +1,85 @@
+// Biblioteca padrão de testes (vinda do sistema anterior). Cada clínica pode
+// acrescentar testes personalizados, guardados no banco.
+import type { CategoriaTeste, DefinicaoTeste, TipoResultado } from './tipos'
+
+type Item = [nome: string, extra?: Partial<DefinicaoTeste>]
+
+function grupo(categoria: CategoriaTeste, regiao: string, tipo: TipoResultado, itens: Item[], padrao: Partial<DefinicaoTeste> = {}): DefinicaoTeste[] {
+  return itens.map(([nome, extra]) => ({
+    id: `pad-${categoria}-${nome.toLowerCase().normalize('NFD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '')}`,
+    nome,
+    categoria,
+    regiao,
+    tipo,
+    ...padrao,
+    ...extra,
+  }))
+}
+
+const ADEQUADO: [string, string] = ['Adequado', 'Alterado']
+
+export const BIBLIOTECA_PADRAO: DefinicaoTeste[] = [
+  ...grupo('ortopedico', 'MMII — Joelho', 'qualitativo', [
+    ['Teste de Apley'], ['Teste de McMurray'], ['Thessaly Test'], ['Teste de Gaveta Anterior'], ['Teste de Lachman'], ['Pivot Shift Test'],
+  ]),
+  ...grupo('ortopedico', 'MMII — Quadril', 'qualitativo', [['FADIR Test'], ['Teste de Patrick Faber'], ['Adductor Squeeze Test']]),
+
+  ...grupo('flexibilidade', 'MMII — Quadril', 'bilateral', [
+    ['Rot. Interna de Quadril', { referencia: '30–40°' }],
+    ['Rot. Externa de Quadril', { referencia: '40–60°' }],
+    ['Flexão de Quadril'],
+    ['Knee Extension Prone'],
+  ], { unidade: '°' }),
+  ...grupo('flexibilidade', 'MMII — Quadril', 'qualitativo', [['Teste de Thomas']]),
+  ...grupo('flexibilidade', 'MMII — Joelho / Isquiotibiais', 'bilateral', [
+    ['Flexão de Joelho'],
+    ['Flexib. de Isquiotibiais', { referencia: '> 150°' }],
+  ], { unidade: '°' }),
+  ...grupo('flexibilidade', 'MMII — Tornozelo', 'bilateral', [['Dorsiflexão de Tornozelo', { referencia: '> 45° (> 36° funcional)' }]], { unidade: '°' }),
+  ...grupo('flexibilidade', 'MMSS — Ombro', 'bilateral', [
+    ['Rot. Externa de Ombro', { referencia: '150°' }],
+    ['Rot. Interna de Ombro', { referencia: '90°' }],
+    ['Arco Total Glenoumeral'],
+    ['Flexibilidade de Peitoral'],
+  ], { unidade: '°' }),
+  ...grupo('flexibilidade', 'Tronco — Torácica', 'bilateral', [['Rot. Torácica 90/90'], ['Rotação Torácica'], ['Extensão Torácica']], { unidade: '°' }),
+
+  ...grupo('funcional', 'MMII — Hop Tests', 'bilateral', [
+    ['Single Hop Test', { unidade: 'cm' }],
+    ['Triple Hop Test', { unidade: 'cm' }],
+    ['Crossover Hop Test', { unidade: 'cm' }],
+    ['Meter Timed Hop', { unidade: 's', melhor: 'menor' }],
+    ['Square Hop Test', { unidade: 's', melhor: 'menor' }],
+    ['Side Hop Test', { unidade: 'reps' }],
+  ]),
+  ...grupo('funcional', 'MMII — Jump Tests', 'bilateral', [['CMJ Unilateral', { unidade: 'cm' }]]),
+  ...grupo('funcional', 'MMII — Jump Tests', 'unico', [['CMJ / Squat Jump', { unidade: 'cm' }]]),
+  ...grupo('funcional', 'MMII — Função Muscular', 'bilateral', [
+    ['Single Leg Bridge Test', { unidade: 'reps', referencia: '> 26 reps' }],
+    ['Ponte Pélvica Unilateral', { unidade: 'reps' }],
+    ['Side Plank Test', { unidade: 's' }],
+    ['Single Leg Heel Raise', { unidade: 'reps' }],
+  ]),
+  ...grupo('funcional', 'MMII — Função Muscular', 'qualitativo', [['Agach. Unipodal Plano Inclinado']]),
+  ...grupo('funcional', 'Global — Qualitativos', 'qualitativo', [
+    ['Agachamento Bipodal (Squat)'], ['Split Squat'], ['SL Squat (Unipodal)'], ['Lateral Step Down'],
+  ], { opcoes: ADEQUADO }),
+
+  ...grupo('demais', 'Global — Capacidade Funcional', 'unico', [
+    ['TUG Usual', { unidade: 's', melhor: 'menor' }],
+    ['TUG Máximo', { unidade: 's', melhor: 'menor' }],
+    ['Vel. Marcha Usual', { unidade: 'm/s' }],
+    ['Vel. Marcha Máxima', { unidade: 'm/s' }],
+    ['TLS 5 rep', { unidade: 's', melhor: 'menor' }],
+    ['TLS 30s', { unidade: 'reps' }],
+    ['TLS 1min', { unidade: 'reps' }],
+    ['TC6', { unidade: 'm' }],
+    ['TD6', { unidade: 'steps' }],
+  ]),
+  ...grupo('demais', 'Global — Força / Respiratório', 'unico', [
+    ['Handgrip (Dinamometria)', { unidade: 'kg' }],
+    ['PI-máx', { unidade: 'cmH₂O' }],
+    ['PE-máx', { unidade: 'cmH₂O' }],
+  ]),
+  ...grupo('demais', 'Global — Equilíbrio', 'unico', [['SPPB — Pontuação Total', { unidade: 'pontos' }]]),
+]

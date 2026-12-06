@@ -28,15 +28,6 @@ export function Agenda() {
   )
 }
 
-export function Pacientes() {
-  return (
-    <>
-      <TituloPagina titulo="Pacientes" />
-      <EmConstrucao fase="Fase 2" itens={['Lista e busca de pacientes', 'Perfil com abas: Avaliações · Planejamento · Prescrição/Evoluções · Dor e Carga · Financeiro', 'Gráficos de evolução por data, comparando lado direito e esquerdo']} />
-    </>
-  )
-}
-
 export function Relatorios() {
   return (
     <>

@@ -1,9 +1,14 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthProvider'
 import { Portao } from './auth/Portao'
+import { AbaAvaliacoes } from './pages/avaliacoes/AbaAvaliacoes'
+import { FormAvaliacao } from './pages/avaliacoes/FormAvaliacao'
 import { Configuracoes } from './pages/Configuracoes'
 import { Financeiro } from './pages/Financeiro'
-import { Agenda, Inicio, Pacientes, Relatorios } from './pages/Paginas'
+import { Agenda, Inicio, Relatorios } from './pages/Paginas'
+import { FormPaciente } from './pages/pacientes/FormPaciente'
+import { ListaPacientes } from './pages/pacientes/ListaPacientes'
+import { AbaDorCarga, AbaEvolucoes, AbaFinanceiroPaciente, AbaPlanejamento, AbaResumo, PerfilPaciente } from './pages/pacientes/PerfilPaciente'
 
 const router = createBrowserRouter([
   {
@@ -11,7 +16,23 @@ const router = createBrowserRouter([
     children: [
       { path: '/', element: <Inicio /> },
       { path: '/agenda', element: <Agenda /> },
-      { path: '/pacientes', element: <Pacientes /> },
+      { path: '/pacientes', element: <ListaPacientes /> },
+      { path: '/pacientes/novo', element: <FormPaciente /> },
+      { path: '/pacientes/:pacienteId/editar', element: <FormPaciente /> },
+      {
+        path: '/pacientes/:pacienteId',
+        element: <PerfilPaciente />,
+        children: [
+          { index: true, element: <AbaResumo /> },
+          { path: 'avaliacoes', element: <AbaAvaliacoes /> },
+          { path: 'avaliacoes/nova', element: <FormAvaliacao /> },
+          { path: 'avaliacoes/:avaliacaoId', element: <FormAvaliacao /> },
+          { path: 'planejamento', element: <AbaPlanejamento /> },
+          { path: 'evolucoes', element: <AbaEvolucoes /> },
+          { path: 'dor-carga', element: <AbaDorCarga /> },
+          { path: 'financeiro', element: <AbaFinanceiroPaciente /> },
+        ],
+      },
       { path: '/financeiro', element: <Financeiro /> },
       { path: '/relatorios', element: <Relatorios /> },
       { path: '/configuracoes', element: <Configuracoes /> },

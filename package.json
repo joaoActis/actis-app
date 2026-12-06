@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "emuladores": "node scripts/firebase.mjs emulators:start --only auth,firestore,storage",
-    "test:regras": "node scripts/firebase.mjs emulators:exec --only firestore,storage \"npx vitest run --config vitest.regras.config.ts\""
+    "test:regras": "node scripts/firebase.mjs emulators:exec --project demo-regras --only firestore,storage \"npx vitest run --config vitest.regras.config.ts\""
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.12",
