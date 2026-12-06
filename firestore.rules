@@ -1,0 +1,76 @@
+rules_version = '2';
+
+// Regras de segurança do banco de dados.
+// Princípio: tudo é proibido, exceto o que está liberado explicitamente abaixo.
+// Cada clínica só enxerga os próprios dados; apenas membros ativos acessam.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logado() {
+      return request.auth != null;
+    }
+    function caminhoMembro(cid, uid) {
+      return /databases/$(database)/documents/clinicas/$(cid)/membros/$(uid);
+    }
+    function caminhoClinica(cid) {
+      return /databases/$(database)/documents/clinicas/$(cid);
+    }
+    function membroAtivo(cid) {
+      return logado()
+        && exists(caminhoMembro(cid, request.auth.uid))
+        && get(caminhoMembro(cid, request.auth.uid)).data.ativo == true;
+    }
+    function dono(cid) {
+      return membroAtivo(cid) && get(caminhoMembro(cid, request.auth.uid)).data.papel == 'dono';
+    }
+    function clinicaValida(d) {
+      return d.keys().hasOnly(['nome', 'donoUid', 'corDestaque', 'diaFechamento', 'logoUrl', 'criadoEm'])
+        && d.nome is string && d.nome.size() >= 2 && d.nome.size() <= 120
+        && d.corDestaque is string && d.corDestaque.matches('^#[0-9a-fA-F]{6}$')
+        && d.diaFechamento is int && d.diaFechamento >= 1 && d.diaFechamento <= 31
+        && (d.get('logoUrl', null) == null || (d.logoUrl is string && d.logoUrl.size() < 2048));
+    }
+
+    // Perfil do usuário: aponta para a clínica dele. Criado uma única vez, no cadastro da clínica.
+    match /usuarios/{uid} {
+      allow read: if logado() && request.auth.uid == uid;
+      allow create: if logado() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['clinicaId', 'nome', 'email', 'criadoEm'])
+        && request.resource.data.criadoEm == request.time
+        && getAfter(caminhoClinica(request.resource.data.clinicaId)).data.donoUid == uid
+        && getAfter(caminhoMembro(request.resource.data.clinicaId, uid)).data.papel == 'dono';
+      allow update, delete: if false;
+    }
+
+    match /clinicas/{cid} {
+      allow read: if membroAtivo(cid);
+      // Criada junto com o membro "dono" (mesma gravação em lote).
+      allow create: if logado()
+        && request.resource.data.donoUid == request.auth.uid
+        && request.resource.data.criadoEm == request.time
+        && clinicaValida(request.resource.data)
+        && getAfter(caminhoMembro(cid, request.auth.uid)).data.papel == 'dono';
+      allow update: if dono(cid)
+        && clinicaValida(request.resource.data)
+        && request.resource.data.donoUid == resource.data.donoUid
+        && request.resource.data.criadoEm == resource.data.criadoEm;
+      allow delete: if false;
+
+      match /membros/{uid} {
+        allow read: if membroAtivo(cid);
+        // Só o próprio criador vira dono, e só no momento em que a clínica nasce.
+        allow create: if logado() && uid == request.auth.uid
+          && !exists(caminhoClinica(cid))
+          && getAfter(caminhoClinica(cid)).data.donoUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['papel', 'nome', 'email', 'ativo', 'criadoEm'])
+          && request.resource.data.papel == 'dono'
+          && request.resource.data.ativo == true
+          && request.resource.data.nome is string
+          && request.resource.data.email is string
+          && request.resource.data.criadoEm == request.time;
+        // Convites e edição de equipe ganham regras quando a função de equipe for criada.
+        allow update, delete: if false;
+      }
+    }
+  }
+}

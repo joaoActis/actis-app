@@ -1,0 +1,22 @@
+rules_version = '2';
+
+// Arquivos: por enquanto apenas a logo da clínica.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /clinicas/{cid}/logo/{arquivo} {
+      function membro() {
+        return firestore.get(/databases/(default)/documents/clinicas/$(cid)/membros/$(request.auth.uid));
+      }
+      allow read: if request.auth != null
+        && firestore.exists(/databases/(default)/documents/clinicas/$(cid)/membros/$(request.auth.uid))
+        && membro().data.ativo == true;
+      allow write: if request.auth != null
+        && firestore.exists(/databases/(default)/documents/clinicas/$(cid)/membros/$(request.auth.uid))
+        && membro().data.papel == 'dono'
+        && membro().data.ativo == true
+        && request.resource != null
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/(png|jpeg|webp)');
+    }
+  }
+}

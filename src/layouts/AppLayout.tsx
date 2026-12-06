@@ -1,13 +1,39 @@
 import clsx from 'clsx'
+import { LogOut } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { NOME_PRODUTO } from '../config/produto'
+import { sair } from '../auth/autenticacao'
+import { useUsuario } from '../auth/AuthProvider'
+import { useClinica } from '../clinica/ClinicaProvider'
+import { EM_SIMULACAO } from '../lib/firebase'
 import { ITENS_NAV } from './navegacao'
 
 function Marca() {
+  const { clinica } = useClinica()
   return (
-    <div className="flex items-center gap-2.5">
-      <img src="/favicon.svg" alt="" className="size-8" />
-      <span className="text-base font-semibold tracking-tight">{NOME_PRODUTO}</span>
+    <div className="flex min-w-0 items-center gap-2.5">
+      {clinica.logoUrl ? (
+        <img src={clinica.logoUrl} alt="" className="h-8 max-w-24 shrink-0 object-contain" />
+      ) : (
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand text-sm font-semibold text-white" aria-hidden>
+          {clinica.nome.trim().charAt(0).toUpperCase()}
+        </span>
+      )}
+      <span className="truncate text-base font-semibold tracking-tight">{clinica.nome}</span>
+    </div>
+  )
+}
+
+function Rodape() {
+  const usuario = useUsuario()
+  return (
+    <div className="flex items-center gap-2 border-t border-slate-200 px-4 py-3">
+      <div className="min-w-0 flex-1 text-xs">
+        <div className="truncate font-medium text-slate-700">{usuario.displayName ?? usuario.email}</div>
+        <div className="truncate text-slate-500">{EM_SIMULACAO ? 'Modo de teste' : usuario.email}</div>
+      </div>
+      <button onClick={() => sair()} title="Sair" aria-label="Sair" className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+        <LogOut className="size-4" />
+      </button>
     </div>
   )
 }
@@ -38,7 +64,7 @@ export function AppLayout() {
             </NavLink>
           ))}
         </nav>
-        <div className="border-t border-slate-200 px-5 py-4 text-xs text-slate-500">Versão de desenvolvimento</div>
+        <Rodape />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">

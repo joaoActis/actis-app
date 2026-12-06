@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "emuladores": "node scripts/firebase.mjs emulators:start --only auth,firestore,storage",
+    "test:regras": "node scripts/firebase.mjs emulators:exec --only firestore,storage \"npx vitest run --config vitest.regras.config.ts\""
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.12",
@@ -24,6 +26,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",

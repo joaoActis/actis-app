@@ -45,12 +45,3 @@ export function Relatorios() {
     </>
   )
 }
-
-export function Configuracoes() {
-  return (
-    <>
-      <TituloPagina titulo="Ajustes" />
-      <EmConstrucao fase="Fase 1" itens={['Dados da clínica, logo e cor', 'Equipe: convidar fisios e definir comissão', 'Dia de fechamento financeiro', 'Relatórios (no celular, ficam acessíveis por aqui)']} />
-    </>
-  )
-}

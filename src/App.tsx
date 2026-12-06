@@ -1,11 +1,13 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
-import { AppLayout } from './layouts/AppLayout'
+import { AuthProvider } from './auth/AuthProvider'
+import { Portao } from './auth/Portao'
+import { Configuracoes } from './pages/Configuracoes'
 import { Financeiro } from './pages/Financeiro'
-import { Agenda, Configuracoes, Inicio, Pacientes, Relatorios } from './pages/Paginas'
+import { Agenda, Inicio, Pacientes, Relatorios } from './pages/Paginas'
 
 const router = createBrowserRouter([
   {
-    element: <AppLayout />,
+    element: <Portao />,
     children: [
       { path: '/', element: <Inicio /> },
       { path: '/agenda', element: <Agenda /> },
@@ -13,10 +15,15 @@ const router = createBrowserRouter([
       { path: '/financeiro', element: <Financeiro /> },
       { path: '/relatorios', element: <Relatorios /> },
       { path: '/configuracoes', element: <Configuracoes /> },
+      { path: '*', element: <Inicio /> },
     ],
   },
 ])
 
 export default function App() {
-  return <RouterProvider router={router} />
+  return (
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>
+  )
 }

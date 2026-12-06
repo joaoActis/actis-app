@@ -1,4 +1,4 @@
-# Logs
+﻿# Logs
 logs
 *.log
 npm-debug.log*
@@ -23,7 +23,13 @@ dist-ssr
 *.sln
 *.sw?
 
-# Variáveis de ambiente
+# VariÃ¡veis de ambiente
 .env
 .env.*
 !.env.example
+!.env.development
+
+# Firebase
+.firebase/
+*-debug.log
+
