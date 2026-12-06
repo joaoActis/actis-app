@@ -25,6 +25,14 @@ if (process.platform === 'win32' && !env.JAVA_TOOL_OPTIONS) {
   env.JAVA_TOOL_OPTIONS = `-Djdk.net.unixdomain.tmpdir=${tmp}`
 }
 
-const comando = ['firebase', ...process.argv.slice(2).map((a) => (/\s/.test(a) ? `"${a}"` : a))].join(' ')
+const args = process.argv.slice(2)
+// Ao ligar os emuladores para uso manual, guarda os dados de teste ao desligar
+// e recarrega na próxima vez (pasta .emuladores, fora do Git).
+if (args[0] === 'emulators:start') {
+  args.push('--export-on-exit=.emuladores')
+  if (existsSync('.emuladores/firebase-export-metadata.json')) args.push('--import=.emuladores')
+}
+
+const comando = ['firebase', ...args.map((a) => (/\s/.test(a) ? `"${a}"` : a))].join(' ')
 const filho = spawn(comando, { env, stdio: 'inherit', shell: true })
 filho.on('exit', (codigo) => process.exit(codigo ?? 1))
