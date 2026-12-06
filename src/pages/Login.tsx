@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { criarContaComEmail, entrarComEmail, entrarComGoogle, mensagemDeErro, recuperarSenha } from '../auth/autenticacao'
 import { Alerta, Botao, Campo } from '../components/form'
+import { SimboloProduto } from '../components/MarcaProduto'
 import { NOME_PRODUTO } from '../config/produto'
 import { EM_SIMULACAO } from '../lib/firebase'
 
@@ -73,9 +74,9 @@ export function Login() {
     <div className="flex min-h-full items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
-          <img src="/favicon.svg" alt="" className="size-12" />
+          <SimboloProduto className="size-14" />
           <div>
-            <div className="text-xl font-semibold tracking-tight">{NOME_PRODUTO}</div>
+            <div className="text-2xl font-bold tracking-tight">{NOME_PRODUTO}</div>
             <div className="text-sm text-slate-500">Gestão clínica para fisioterapeutas</div>
           </div>
         </div>

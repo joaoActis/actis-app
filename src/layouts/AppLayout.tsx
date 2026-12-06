@@ -4,21 +4,35 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { sair } from '../auth/autenticacao'
 import { useUsuario } from '../auth/AuthProvider'
 import { useClinica } from '../clinica/ClinicaProvider'
+import { MarcaProduto } from '../components/MarcaProduto'
+import { visualPersonalizado } from '../config/produto'
+import { useFechamentoAutomatico } from '../financeiro/fechamentoAutomatico'
 import { EM_SIMULACAO } from '../lib/firebase'
 import { ITENS_NAV } from './navegacao'
 
-function Marca() {
+/** Topo do menu: marca do app (Essencial) ou logo e nome da clínica (Personalizado). */
+function Marca({ escura }: { escura?: boolean }) {
   const { clinica } = useClinica()
+  if (visualPersonalizado(clinica)) {
+    return (
+      <div className="flex min-w-0 items-center gap-2.5">
+        {clinica.logoUrl ? (
+          <span className="flex h-9 max-w-28 shrink-0 items-center rounded-lg bg-white px-1.5">
+            <img src={clinica.logoUrl} alt="" className="max-h-7 max-w-full object-contain" />
+          </span>
+        ) : (
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand text-sm font-semibold text-white" aria-hidden>
+            {clinica.nome.trim().charAt(0).toUpperCase()}
+          </span>
+        )}
+        <span className={clsx('truncate text-base font-semibold tracking-tight', escura ? 'text-white' : 'text-slate-900')}>{clinica.nome}</span>
+      </div>
+    )
+  }
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
-      {clinica.logoUrl ? (
-        <img src={clinica.logoUrl} alt="" className="h-8 max-w-24 shrink-0 object-contain" />
-      ) : (
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand text-sm font-semibold text-white" aria-hidden>
-          {clinica.nome.trim().charAt(0).toUpperCase()}
-        </span>
-      )}
-      <span className="truncate text-base font-semibold tracking-tight">{clinica.nome}</span>
+    <div className="min-w-0">
+      <MarcaProduto escura={escura} />
+      <div className={clsx('mt-1 truncate pl-[42px] text-xs', escura ? 'text-slate-400' : 'text-slate-500')}>{clinica.nome}</div>
     </div>
   )
 }
@@ -26,12 +40,12 @@ function Marca() {
 function Rodape() {
   const usuario = useUsuario()
   return (
-    <div className="flex items-center gap-2 border-t border-slate-200 px-4 py-3">
+    <div className="flex items-center gap-2 border-t border-white/10 px-4 py-3">
       <div className="min-w-0 flex-1 text-xs">
-        <div className="truncate font-medium text-slate-700">{usuario.displayName ?? usuario.email}</div>
-        <div className="truncate text-slate-500">{EM_SIMULACAO ? 'Modo de teste' : usuario.email}</div>
+        <div className="truncate font-medium text-slate-100">{usuario.displayName ?? usuario.email}</div>
+        <div className="truncate text-slate-400">{EM_SIMULACAO ? 'Modo de teste' : usuario.email}</div>
       </div>
-      <button onClick={() => sair()} title="Sair" aria-label="Sair" className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+      <button onClick={() => sair()} title="Sair" aria-label="Sair" className="rounded-md p-2 text-slate-400 hover:bg-white/10 hover:text-white">
         <LogOut className="size-4" />
       </button>
     </div>
@@ -39,12 +53,13 @@ function Rodape() {
 }
 
 export function AppLayout() {
+  useFechamentoAutomatico()
   return (
     <div className="flex h-full">
       {/* Menu lateral: tablet deitado e computador */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
+      <aside className="hidden w-60 shrink-0 flex-col bg-tinta lg:flex">
         <div className="px-5 py-5">
-          <Marca />
+          <Marca escura />
         </div>
         <nav className="flex flex-1 flex-col gap-0.5 px-3" aria-label="Principal">
           {ITENS_NAV.map(({ para, rotulo, icone: Icone }) => (
@@ -55,12 +70,16 @@ export function AppLayout() {
               className={({ isActive }) =>
                 clsx(
                   'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                  isActive ? 'bg-brand-soft text-brand-strong' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                  isActive ? 'bg-white/12 text-white' : 'text-slate-300 hover:bg-white/6 hover:text-white',
                 )
               }
             >
-              <Icone className="size-[18px]" aria-hidden />
-              {rotulo}
+              {({ isActive }) => (
+                <>
+                  <Icone className={clsx('size-[18px]', isActive ? 'text-teal-300' : 'text-slate-400')} aria-hidden />
+                  {rotulo}
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -90,10 +109,7 @@ export function AppLayout() {
               to={para}
               end={para === '/'}
               className={({ isActive }) =>
-                clsx(
-                  'flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium',
-                  isActive ? 'text-brand' : 'text-slate-500',
-                )
+                clsx('flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium', isActive ? 'text-brand' : 'text-slate-500')
               }
             >
               <Icone className="size-5" aria-hidden />

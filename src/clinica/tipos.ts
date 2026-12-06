@@ -1,4 +1,5 @@
 import type { Timestamp } from 'firebase/firestore'
+import type { Plano } from '../config/produto'
 
 export type Papel = 'dono' | 'fisio'
 
@@ -9,6 +10,8 @@ export interface Clinica {
   corDestaque: string
   diaFechamento: number
   logoUrl: string | null
+  /** Ausente em clínicas antigas = 'essencial'. Só a administração do sistema altera. */
+  plano?: Plano
   criadoEm: Timestamp | null
 }
 
@@ -18,6 +21,8 @@ export interface Membro {
   nome: string
   email: string
   ativo: boolean
+  /** Comissão sobre as sessões atendidas (0–100). Ausente = 0. */
+  comissaoPct?: number
 }
 
 export interface DadosClinicaEditaveis {

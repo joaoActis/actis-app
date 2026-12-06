@@ -17,7 +17,22 @@ export const ROTULO_STATUS: Record<StatusSessao, string> = {
   remarcada: 'Remarcada',
 }
 
+export type FormaPagamento = 'pix' | 'dinheiro' | 'cartao_credito' | 'cartao_debito' | 'transferencia' | 'outro'
+
+export const ROTULO_FORMA: Record<FormaPagamento, string> = {
+  pix: 'Pix',
+  dinheiro: 'Dinheiro',
+  cartao_credito: 'Cartão de crédito',
+  cartao_debito: 'Cartão de débito',
+  transferencia: 'Transferência',
+  outro: 'Outro',
+}
+
+/** Dinheiro recebido de um paciente (de um pacote ou de sessões avulsas). */
 export interface Pagamento {
+  id: string
+  pacienteId: string
+  pacoteId: string | null
   data: string // AAAA-MM-DD
   valorCentavos: number
 }
@@ -27,16 +42,14 @@ export interface Pacote {
   pacienteId: string
   valorTotalCentavos: number
   qtdSessoes: number
-  freqSemanal?: number
   dataVenda: string // AAAA-MM-DD
-  pagamentos: Pagamento[]
 }
 
 export interface Sessao {
   id: string
   pacienteId: string
   fisioId: string
-  pacoteId?: string // ausente = sessão avulsa
+  pacoteId?: string | null // ausente/nulo = sessão avulsa
   inicio: string // AAAA-MM-DDTHH:mm
   status: StatusSessao
   /** Valor da sessão "congelado" no momento do agendamento. */
@@ -45,6 +58,8 @@ export interface Sessao {
   comissaoPct: number
   remarcadaParaId?: string
 }
+
+export const CATEGORIAS_DESPESA = ['Aluguel', 'Equipe', 'Materiais e equipamentos', 'Impostos e taxas', 'Marketing', 'Sistemas e assinaturas', 'Contas (luz, água, internet)', 'Outros'] as const
 
 export interface Despesa {
   id: string

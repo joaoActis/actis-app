@@ -1,6 +1,6 @@
 import { doc, onSnapshot } from 'firebase/firestore'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { COR_PADRAO } from '../config/produto'
+import { COR_PADRAO, visualPersonalizado } from '../config/produto'
 import { db } from '../lib/firebase'
 import type { Clinica, Membro } from './tipos'
 
@@ -68,7 +68,7 @@ export function ClinicaProvider({ uid, children }: { uid: string; children: Reac
     }
   }, [uid])
 
-  const cor = estado.status === 'pronta' ? estado.clinica.corDestaque : COR_PADRAO
+  const cor = estado.status === 'pronta' && visualPersonalizado(estado.clinica) ? estado.clinica.corDestaque : COR_PADRAO
   useEffect(() => aplicarCor(cor), [cor])
 
   return <ClinicaContext.Provider value={estado}>{children}</ClinicaContext.Provider>

@@ -24,7 +24,8 @@ service cloud.firestore {
       return membroAtivo(cid) && get(caminhoMembro(cid, request.auth.uid)).data.papel == 'dono';
     }
     function clinicaValida(d) {
-      return d.keys().hasOnly(['nome', 'donoUid', 'corDestaque', 'diaFechamento', 'logoUrl', 'criadoEm'])
+      return d.keys().hasOnly(['nome', 'donoUid', 'corDestaque', 'diaFechamento', 'logoUrl', 'plano', 'criadoEm'])
+        && d.get('plano', 'essencial') in ['essencial', 'personalizado']
         && d.nome is string && d.nome.size() >= 2 && d.nome.size() <= 120
         && d.corDestaque is string && d.corDestaque.matches('^#[0-9a-fA-F]{6}$')
         && d.diaFechamento is int && d.diaFechamento >= 1 && d.diaFechamento <= 31
@@ -46,10 +47,27 @@ service cloud.firestore {
     function notaOuNulo(v) {
       return v == null || ((v is int || v is float) && v >= 0 && v <= 10);
     }
+    function centavos(v) {
+      return v is int && v >= 0 && v <= 100000000;
+    }
+    function percentual(v) {
+      return (v is int || v is float) && v >= 0 && v <= 100;
+    }
+    // Mês ('AAAA-MM') de uma data 'AAAA-MM-DD' ou 'AAAA-MM-DDTHH:mm'.
+    function mesDe(data) {
+      return data.split('-')[0] + '-' + data.split('-')[1];
+    }
+    // Mês já consolidado no fechamento: dados financeiros dele não mudam mais.
+    function mesFechado(cid, data) {
+      return exists(/databases/$(database)/documents/clinicas/$(cid)/fechamentos/$(mesDe(data)));
+    }
     function sessaoValida(d) {
       return d.keys().hasOnly(['pacienteId', 'pacienteNome', 'fisioId', 'inicio', 'duracaoMin', 'status', 'evolucaoTexto',
                                'prescricao', 'dorAntes', 'dorDepois', 'pse', 'remarcadaDeId', 'remarcadaParaId', 'pacoteId',
-                               'criadoPor', 'criadoEm', 'atualizadoEm'])
+                               'valorSessaoCentavos', 'comissaoPct', 'criadoPor', 'criadoEm', 'atualizadoEm'])
+        && (d.get('pacoteId', null) == null || d.pacoteId is string)
+        && centavos(d.get('valorSessaoCentavos', 0))
+        && percentual(d.get('comissaoPct', 0))
         && d.pacienteId is string && d.pacienteNome is string
         && d.fisioId is string
         && d.inicio is string && d.inicio.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$')
@@ -89,11 +107,18 @@ service cloud.firestore {
         && request.resource.data.donoUid == request.auth.uid
         && request.resource.data.criadoEm == request.time
         && clinicaValida(request.resource.data)
+        && request.resource.data.get('plano', 'essencial') == 'essencial'
         && getAfter(caminhoMembro(cid, request.auth.uid)).data.papel == 'dono';
+      // O plano só é alterado pela administração do sistema (fora do app).
+      // Cor e logo próprias só no plano Personalizado.
       allow update: if dono(cid)
         && clinicaValida(request.resource.data)
         && request.resource.data.donoUid == resource.data.donoUid
-        && request.resource.data.criadoEm == resource.data.criadoEm;
+        && request.resource.data.criadoEm == resource.data.criadoEm
+        && request.resource.data.get('plano', 'essencial') == resource.data.get('plano', 'essencial')
+        && (resource.data.get('plano', 'essencial') == 'personalizado'
+            || (request.resource.data.corDestaque == resource.data.corDestaque
+                && request.resource.data.get('logoUrl', null) == resource.data.get('logoUrl', null)));
       allow delete: if false;
 
       match /membros/{uid} {
@@ -108,8 +133,11 @@ service cloud.firestore {
           && request.resource.data.nome is string
           && request.resource.data.email is string
           && request.resource.data.criadoEm == request.time;
-        // Convites e edição de equipe ganham regras quando a função de equipe for criada.
-        allow update, delete: if false;
+        // A dona/o dono define a comissão. Convites e demais edições de equipe virão com a função de equipe.
+        allow update: if dono(cid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comissaoPct'])
+          && percentual(request.resource.data.comissaoPct);
+        allow delete: if false;
       }
 
       // ── Pacientes (dados de saúde) ─────────────────────────────
@@ -155,12 +183,98 @@ service cloud.firestore {
           && request.resource.data.criadoPor == request.auth.uid
           && request.resource.data.criadoEm == request.time
           && exists(/databases/$(database)/documents/clinicas/$(cid)/pacientes/$(request.resource.data.pacienteId));
+        // Em mês fechado, a evolução continua editável, mas o que afeta o financeiro não muda.
         allow update: if membroAtivo(cid) && sessaoValida(request.resource.data)
           && request.resource.data.pacienteId == resource.data.pacienteId
           && request.resource.data.criadoPor == resource.data.criadoPor
-          && request.resource.data.criadoEm == resource.data.criadoEm;
+          && request.resource.data.criadoEm == resource.data.criadoEm
+          && (!mesFechado(cid, resource.data.inicio)
+              || !request.resource.data.diff(resource.data).affectedKeys()
+                   .hasAny(['status', 'inicio', 'pacoteId', 'valorSessaoCentavos', 'comissaoPct', 'fisioId']));
         // Só sessões ainda não atendidas podem ser apagadas (as demais afetam histórico e financeiro).
         allow delete: if membroAtivo(cid) && resource.data.status == 'agendada';
+      }
+
+      // ── Financeiro (por enquanto, só a dona/o dono da clínica) ──
+      match /pacotes/{id} {
+        function pacoteValido(d) {
+          return d.keys().hasOnly(['pacienteId', 'pacienteNome', 'descricao', 'valorTotalCentavos', 'qtdSessoes', 'dataVenda',
+                                   'criadoPor', 'criadoEm', 'atualizadoEm'])
+            && d.pacienteId is string && d.pacienteNome is string
+            && d.descricao is string && d.descricao.size() <= 120
+            && centavos(d.valorTotalCentavos)
+            && d.qtdSessoes is int && d.qtdSessoes >= 1 && d.qtdSessoes <= 200
+            && dataValida(d.dataVenda)
+            && d.atualizadoEm == request.time;
+        }
+        allow read: if dono(cid);
+        allow create: if dono(cid) && pacoteValido(request.resource.data)
+          && request.resource.data.criadoPor == request.auth.uid
+          && request.resource.data.criadoEm == request.time
+          && !mesFechado(cid, request.resource.data.dataVenda)
+          && exists(/databases/$(database)/documents/clinicas/$(cid)/pacientes/$(request.resource.data.pacienteId));
+        allow update: if dono(cid) && pacoteValido(request.resource.data)
+          && request.resource.data.pacienteId == resource.data.pacienteId
+          && request.resource.data.criadoPor == resource.data.criadoPor
+          && request.resource.data.criadoEm == resource.data.criadoEm
+          && !mesFechado(cid, resource.data.dataVenda)
+          && !mesFechado(cid, request.resource.data.dataVenda);
+        allow delete: if dono(cid) && !mesFechado(cid, resource.data.dataVenda);
+      }
+
+      match /pagamentos/{id} {
+        allow read: if dono(cid);
+        allow create: if dono(cid)
+          && request.resource.data.keys().hasOnly(['pacienteId', 'pacienteNome', 'pacoteId', 'data', 'valorCentavos', 'forma', 'obs', 'criadoPor', 'criadoEm'])
+          && request.resource.data.pacienteId is string && request.resource.data.pacienteNome is string
+          && (request.resource.data.pacoteId == null || request.resource.data.pacoteId is string)
+          && dataValida(request.resource.data.data)
+          && centavos(request.resource.data.valorCentavos) && request.resource.data.valorCentavos > 0
+          && request.resource.data.forma in ['pix', 'dinheiro', 'cartao_credito', 'cartao_debito', 'transferencia', 'outro']
+          && request.resource.data.obs is string && request.resource.data.obs.size() <= 300
+          && request.resource.data.criadoPor == request.auth.uid
+          && request.resource.data.criadoEm == request.time
+          && !mesFechado(cid, request.resource.data.data);
+        // Pagamento errado: apagar e lançar de novo (enquanto o mês estiver aberto).
+        allow update: if false;
+        allow delete: if dono(cid) && !mesFechado(cid, resource.data.data);
+      }
+
+      match /despesas/{id} {
+        function despesaValida(d) {
+          return d.keys().hasOnly(['data', 'descricao', 'categoria', 'valorCentavos', 'criadoPor', 'criadoEm', 'atualizadoEm'])
+            && dataValida(d.data)
+            && d.descricao is string && d.descricao.size() <= 120
+            && d.categoria is string && d.categoria.size() >= 1 && d.categoria.size() <= 60
+            && centavos(d.valorCentavos) && d.valorCentavos > 0
+            && d.atualizadoEm == request.time;
+        }
+        allow read: if dono(cid);
+        allow create: if dono(cid) && despesaValida(request.resource.data)
+          && request.resource.data.criadoPor == request.auth.uid
+          && request.resource.data.criadoEm == request.time
+          && !mesFechado(cid, request.resource.data.data);
+        allow update: if dono(cid) && despesaValida(request.resource.data)
+          && request.resource.data.criadoPor == resource.data.criadoPor
+          && request.resource.data.criadoEm == resource.data.criadoEm
+          && !mesFechado(cid, resource.data.data)
+          && !mesFechado(cid, request.resource.data.data);
+        allow delete: if dono(cid) && !mesFechado(cid, resource.data.data);
+      }
+
+      // Fechamento mensal: fotografia consolidada do mês. Reabrir = apagar (só a dona/o dono).
+      match /fechamentos/{mes} {
+        allow read: if dono(cid);
+        allow create: if dono(cid)
+          && mes.matches('^[0-9]{4}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly(['mes', 'resumo', 'fechadoPor', 'fechadoEm', 'automatico'])
+          && request.resource.data.mes == mes
+          && request.resource.data.resumo is map
+          && request.resource.data.automatico is bool
+          && request.resource.data.fechadoPor == request.auth.uid
+          && request.resource.data.fechadoEm == request.time;
+        allow update: if false;
+        allow delete: if dono(cid);
       }
 
       // Testes personalizados da biblioteca da clínica.

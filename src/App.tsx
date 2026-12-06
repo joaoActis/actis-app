@@ -4,7 +4,7 @@ import { Portao } from './auth/Portao'
 import { AbaAvaliacoes } from './pages/avaliacoes/AbaAvaliacoes'
 import { FormAvaliacao } from './pages/avaliacoes/FormAvaliacao'
 import { Configuracoes } from './pages/Configuracoes'
-import { Financeiro } from './pages/Financeiro'
+import { Financeiro } from './pages/financeiro/Financeiro'
 import { Agenda } from './pages/agenda/Agenda'
 import { PaginaSessao } from './pages/agenda/PaginaSessao'
 import { Inicio } from './pages/Inicio'
@@ -12,7 +12,8 @@ import { Relatorios } from './pages/Paginas'
 import { AbaDorCarga, AbaEvolucoes, AbaPlanejamento } from './pages/pacientes/AbasSessoes'
 import { FormPaciente } from './pages/pacientes/FormPaciente'
 import { ListaPacientes } from './pages/pacientes/ListaPacientes'
-import { AbaFinanceiroPaciente, AbaResumo, PerfilPaciente } from './pages/pacientes/PerfilPaciente'
+import { AbaFinanceiroPaciente } from './pages/pacientes/AbaFinanceiro'
+import { AbaResumo, PerfilPaciente } from './pages/pacientes/PerfilPaciente'
 
 const router = createBrowserRouter([
   {

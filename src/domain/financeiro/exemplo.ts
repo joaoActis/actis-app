@@ -1,21 +1,21 @@
 // Dados de EXEMPLO (fictícios) baseados no caso descrito pelo usuário:
 // pacote de R$ 2.040,00 para 12 sessões (R$ 170/sessão), 3x por semana,
-// 6 sessões em novembro e 6 em dezembro. Usado nos testes e na tela de demonstração.
+// 6 sessões em novembro e 6 em dezembro. Usado nos testes.
 import { dividirEmParcelas } from './dinheiro'
-import type { Despesa, Pacote, Sessao, StatusSessao } from './tipos'
+import type { Despesa, Pacote, Pagamento, Sessao, StatusSessao } from './tipos'
 
 export const pacoteExemplo: Pacote = {
   id: 'pac-1',
   pacienteId: 'paciente-a',
   valorTotalCentavos: 204_000,
   qtdSessoes: 12,
-  freqSemanal: 3,
   dataVenda: '2026-11-18',
-  pagamentos: [
-    { data: '2026-11-18', valorCentavos: 102_000 },
-    { data: '2026-12-18', valorCentavos: 102_000 },
-  ],
 }
+
+export const pagamentosExemplo: Pagamento[] = [
+  { id: 'pg-1', pacienteId: 'paciente-a', pacoteId: 'pac-1', data: '2026-11-18', valorCentavos: 102_000 },
+  { id: 'pg-2', pacienteId: 'paciente-a', pacoteId: 'pac-1', data: '2026-12-18', valorCentavos: 102_000 },
+]
 
 // Seg/Qua/Sex a partir de 18/11/2026 (quarta-feira).
 const datas = [

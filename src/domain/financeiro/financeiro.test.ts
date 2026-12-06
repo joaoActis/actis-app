@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { aplicarPercentual, dividirEmParcelas, formatarReais } from './dinheiro'
-import { despesasExemplo, pacoteExemplo, sessoesDoExemplo } from './exemplo'
+import { despesasExemplo, pacoteExemplo, pagamentosExemplo, sessoesDoExemplo } from './exemplo'
 import { dataDeFechamento, mesEstaTravado, mesParaFecharHoje } from './fechamento'
 import { gerarRelatorioMensal } from './relatorioMensal'
-import { saldoDoPacote } from './sessoes'
+import { saldoDoPacote, saldoDoPaciente, valoresParaNovasSessoes } from './sessoes'
 import type { Sessao } from './tipos'
 
-const dados = (sessoes: Sessao[]) => ({ pacotes: [pacoteExemplo], sessoes, despesas: despesasExemplo })
+const dados = (sessoes: Sessao[]) => ({ pacotes: [pacoteExemplo], pagamentos: pagamentosExemplo, sessoes, despesas: despesasExemplo })
 
 describe('valores do pacote', () => {
   it('R$ 2.040,00 em 12 sessões = R$ 170,00 cada', () => {
@@ -81,6 +81,32 @@ describe('caixa', () => {
     expect(nov.saldoCaixaCentavos).toBe(-48_000)
     expect(nov.aReceberCentavos).toBe(102_000)
     expect(gerarRelatorioMensal('2026-12', dados(sessoesDoExemplo())).aReceberCentavos).toBe(0)
+  })
+})
+
+describe('vagas do pacote', () => {
+  it('12 sessões novas de um pacote de R$ 2.040 valem R$ 170 cada', () => {
+    expect(valoresParaNovasSessoes(pacoteExemplo, [], 12)).toEqual(Array(12).fill(17_000))
+  })
+
+  it('a sessão que completa o pacote leva o resto, e a soma fecha exatamente', () => {
+    const pacote = { valorTotalCentavos: 100_000, qtdSessoes: 3 }
+    expect(valoresParaNovasSessoes(pacote, [], 3)).toEqual([33_333, 33_333, 33_334])
+    // Uma das três ficou como falta não cobrada (liberou a vaga); a reposição completa o pacote.
+    expect(valoresParaNovasSessoes(pacote, [33_333, 33_334], 1)).toEqual([33_333])
+  })
+
+  it('não deixa agendar além das sessões do pacote', () => {
+    expect(() => valoresParaNovasSessoes(pacoteExemplo, Array(10).fill(17_000), 3)).toThrow(/só tem 2/)
+    expect(() => valoresParaNovasSessoes(pacoteExemplo, Array(12).fill(17_000), 1)).toThrow(/não tem mais/)
+  })
+})
+
+describe('saldo do paciente', () => {
+  it('pacote menos pagamentos, somando avulsas realizadas', () => {
+    const avulsa: Sessao = { id: 'av', pacienteId: 'paciente-a', fisioId: 'f', pacoteId: null, inicio: '2026-12-20T10:00', status: 'realizada', valorSessaoCentavos: 20_000, comissaoPct: 0 }
+    const s = saldoDoPaciente([pacoteExemplo], pagamentosExemplo.slice(0, 1), [...sessoesDoExemplo(), avulsa])
+    expect(s).toEqual({ devidoCentavos: 224_000, pagoCentavos: 102_000, saldoCentavos: 122_000 })
   })
 })
 

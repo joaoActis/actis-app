@@ -1,14 +1,16 @@
-import { FileText, ImagePlus, LogOut, Trash2 } from 'lucide-react'
+import { FileText, ImagePlus, Lock, LogOut, Trash2 } from 'lucide-react'
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { mensagemDeErro, sair } from '../auth/autenticacao'
 import { useUsuario } from '../auth/AuthProvider'
 import { CamposClinica } from '../clinica/CamposClinica'
 import { useClinica } from '../clinica/ClinicaProvider'
-import { atualizarClinica, enviarLogo, removerLogo, TIPOS_LOGO, validarArquivoLogo } from '../clinica/servicoClinica'
-import type { DadosClinicaEditaveis } from '../clinica/tipos'
+import { atualizarClinica, definirComissao, enviarLogo, removerLogo, TIPOS_LOGO, validarArquivoLogo } from '../clinica/servicoClinica'
+import type { DadosClinicaEditaveis, Membro } from '../clinica/tipos'
 import { validarDadosClinica, type ErrosClinica } from '../clinica/validacao'
-import { Alerta, Botao } from '../components/form'
+import { Alerta, Botao, EntradaNumero } from '../components/form'
+import { PLANOS, planoDa, visualPersonalizado } from '../config/produto'
+import { useColecao } from '../lib/useFirestore'
 import { Cartao, TituloPagina } from '../components/ui'
 
 function SecaoLogo() {
@@ -101,6 +103,7 @@ function SecaoDados() {
       <form onSubmit={salvar} noValidate>
         <h2 className="mb-4 font-semibold">Dados da clínica</h2>
         <CamposClinica
+          mostrarCor={visualPersonalizado(clinica)}
           dados={dados}
           erros={erros}
           onChange={(d) => {
@@ -125,17 +128,89 @@ function SecaoDados() {
   )
 }
 
+function SecaoPlano() {
+  const { clinica } = useClinica()
+  const plano = planoDa(clinica)
+  return (
+    <Cartao>
+      <h2 className="font-semibold">Seu plano</h2>
+      <p className="mt-1 text-sm text-slate-600">
+        Plano <strong>{PLANOS[plano].nome}</strong>
+      </p>
+      {!PLANOS[plano].personalizarVisual && (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex items-center gap-2 text-sm font-medium text-slate-800">
+            <Lock className="size-4 text-slate-500" aria-hidden /> Visual da sua clínica
+          </div>
+          <p className="mt-1 text-sm text-slate-600">
+            Com o plano Personalizado, o sistema e os relatórios em PDF usam a logo e a cor da sua clínica.
+          </p>
+        </div>
+      )}
+    </Cartao>
+  )
+}
+
+function SecaoComissoes() {
+  const { clinica, membro } = useClinica()
+  const { dados: membros } = useColecao<Membro & { id: string }>(`clinicas/${clinica.id}/membros`, 'nome')
+  const [valores, setValores] = useState<Record<string, number | null>>({})
+  const [mensagem, setMensagem] = useState<{ tipo: 'erro' | 'sucesso'; texto: string } | null>(null)
+  if (membro.papel !== 'dono') return null
+
+  async function salvar(uid: string) {
+    const v = valores[uid]
+    if (v == null || v < 0 || v > 100) return setMensagem({ tipo: 'erro', texto: 'A comissão deve ser entre 0 e 100%.' })
+    try {
+      await definirComissao(clinica.id, uid, v)
+      setValores((a) => {
+        const { [uid]: _, ...resto } = a
+        return resto
+      })
+      setMensagem({ tipo: 'sucesso', texto: 'Comissão salva. Vale para as próximas sessões agendadas.' })
+    } catch {
+      setMensagem({ tipo: 'erro', texto: 'Não foi possível salvar a comissão.' })
+    }
+  }
+
+  return (
+    <Cartao>
+      <h2 className="font-semibold">Comissões</h2>
+      <p className="mt-1 text-sm text-slate-500">Percentual de cada fisio sobre as sessões realizadas e faltas cobradas. Fica gravado em cada sessão no momento do agendamento.</p>
+      <ul className="mt-4 space-y-3">
+        {membros.map((m) => {
+          const valor = m.id in valores ? valores[m.id] : (m.comissaoPct ?? 0)
+          return (
+            <li key={m.id} className="flex flex-wrap items-end gap-3">
+              <div className="min-w-0 flex-1 text-sm">
+                <div className="truncate font-medium">{m.nome}</div>
+                <div className="text-xs text-slate-500">{m.papel === 'dono' ? 'Responsável' : 'Fisio'}</div>
+              </div>
+              <EntradaNumero rotulo="Comissão" sufixo="%" valor={valor} min={0} max={100} className="w-28" onChange={(v) => setValores((a) => ({ ...a, [m.id]: v }))} />
+              {m.id in valores && <Botao variante="secundario" onClick={() => salvar(m.id)}>Salvar</Botao>}
+            </li>
+          )
+        })}
+      </ul>
+      {mensagem && <div className="mt-4"><Alerta tipo={mensagem.tipo}>{mensagem.texto}</Alerta></div>}
+    </Cartao>
+  )
+}
+
 export function Configuracoes() {
   const usuario = useUsuario()
+  const { clinica } = useClinica()
   return (
     <>
       <TituloPagina titulo="Ajustes" />
-      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="space-y-6">
           <SecaoDados />
-          <SecaoLogo />
+          {visualPersonalizado(clinica) && <SecaoLogo />}
+          <SecaoComissoes />
         </div>
         <div className="space-y-6">
+          <SecaoPlano />
           <Cartao>
             <h2 className="font-semibold">Sua conta</h2>
             <div className="mt-3 text-sm">

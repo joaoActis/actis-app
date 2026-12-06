@@ -19,6 +19,7 @@ export async function criarClinica(usuario: User, dados: DadosClinicaEditaveis):
     corDestaque: dados.corDestaque,
     diaFechamento: dados.diaFechamento,
     logoUrl: null,
+    plano: 'essencial',
     criadoEm: serverTimestamp(),
   })
   lote.set(doc(db, 'clinicas', refClinica.id, 'membros', usuario.uid), {
@@ -63,4 +64,9 @@ export async function enviarLogo(clinicaId: string, arquivo: File) {
 
 export async function removerLogo(clinicaId: string) {
   await updateDoc(doc(db, 'clinicas', clinicaId), { logoUrl: null })
+}
+
+/** Comissão de um membro da equipe (só a dona/o dono altera). */
+export async function definirComissao(clinicaId: string, uid: string, comissaoPct: number) {
+  await updateDoc(doc(db, 'clinicas', clinicaId, 'membros', uid), { comissaoPct })
 }

@@ -12,6 +12,7 @@ import { Cartao } from '../../components/ui'
 import { cargaDaSessao } from '../../domain/agenda/calculos'
 import { hora, nomeDiaLongo, somarMinutos } from '../../domain/agenda/datas'
 import type { SessaoAgenda } from '../../domain/agenda/tipos'
+import { formatarReais } from '../../domain/financeiro/dinheiro'
 import { ROTULO_STATUS } from '../../domain/financeiro/tipos'
 import { dataBR } from '../../lib/datas'
 import { useDocumento } from '../../lib/useFirestore'
@@ -41,7 +42,7 @@ export function PaginaSessao() {
 }
 
 function EditorSessao({ sessao }: { sessao: SessaoAgenda }) {
-  const { clinica } = useClinica()
+  const { clinica, membro } = useClinica()
   const usuario = useUsuario()
   const navigate = useNavigate()
   const [original, setOriginal] = useState(() => rascunhoDe(sessao))
@@ -93,7 +94,12 @@ function EditorSessao({ sessao }: { sessao: SessaoAgenda }) {
       setR(salvo)
       setMensagem({ tipo: 'sucesso', texto: 'Sessão salva.' })
     } catch {
-      setMensagem({ tipo: 'erro', texto: 'Não foi possível salvar. Verifique sua conexão e tente novamente.' })
+      setMensagem({
+        tipo: 'erro',
+        texto: r.status !== original.status
+          ? 'Não foi possível salvar. Se o mês desta sessão já foi fechado, o status não pode mudar (reabra o mês em Relatórios).'
+          : 'Não foi possível salvar. Verifique sua conexão e tente novamente.',
+      })
     } finally {
       setSalvando(false)
     }
@@ -173,6 +179,14 @@ function EditorSessao({ sessao }: { sessao: SessaoAgenda }) {
             })}
           </div>
           {r.status === 'falta_cobrada' && <p className="mt-2 text-xs text-slate-500">Falta cobrada consome uma sessão do pacote e entra no faturamento e na comissão.</p>}
+          {membro.papel === 'dono' && (
+            <p className="mt-3 text-xs text-slate-500">
+              {sessao.pacoteId ? 'Sessão de pacote' : 'Sessão avulsa'}
+              {(sessao.valorSessaoCentavos ?? 0) > 0 && ` · ${formatarReais(sessao.valorSessaoCentavos ?? 0)}`}
+              {' · '}
+              <Link to={`/pacientes/${sessao.pacienteId}/financeiro`} className="underline">financeiro do paciente</Link>
+            </p>
+          )}
         </Cartao>
 
         <Cartao>

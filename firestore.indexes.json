@@ -7,6 +7,22 @@
         { "fieldPath": "pacienteId", "order": "ASCENDING" },
         { "fieldPath": "inicio", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "pacotes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "pacienteId", "order": "ASCENDING" },
+        { "fieldPath": "dataVenda", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "pagamentos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "pacienteId", "order": "ASCENDING" },
+        { "fieldPath": "data", "order": "DESCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

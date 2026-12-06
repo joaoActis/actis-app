@@ -27,6 +27,10 @@ export interface SessaoAgenda {
   remarcadaDeId?: string | null
   remarcadaParaId?: string | null
   pacoteId?: string | null
+  /** Valor congelado no agendamento (centavos). Ausente = 0. */
+  valorSessaoCentavos?: number
+  /** Comissão do fisio congelada no agendamento (0–100). Ausente = 0. */
+  comissaoPct?: number
 }
 
 export interface FasePlanejamento {

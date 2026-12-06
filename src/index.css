@@ -1,14 +1,21 @@
 @import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
 
 @theme {
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
-  /* Cor da marca: definida em tempo de execução pela clínica (--brand). */
-  --color-brand: var(--brand, #0f766e);
-  --color-brand-soft: color-mix(in oklab, var(--brand, #0f766e) 12%, white);
-  --color-brand-strong: color-mix(in oklab, var(--brand, #0f766e) 80%, black);
+  --font-sans: "Plus Jakarta Sans Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  /* Cor de destaque: a do app, ou a da clínica no plano Personalizado (--brand, definida em tempo de execução). */
+  --color-brand: var(--brand, #0b6b66);
+  --color-brand-soft: color-mix(in oklab, var(--brand, #0b6b66) 12%, white);
+  --color-brand-strong: color-mix(in oklab, var(--brand, #0b6b66) 80%, black);
+  /* Superfície escura da identidade do app (menu lateral). */
+  --color-tinta: #0f2a2c;
+  --color-tinta-suave: #1a3b3d;
 }
 
 html, body, #root { height: 100%; }
 body {
   @apply bg-slate-50 text-slate-900 antialiased;
+}
+h1, h2, h3 {
+  letter-spacing: -0.01em;
 }

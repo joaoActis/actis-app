@@ -100,12 +100,39 @@ describe('isolamento entre clínicas', () => {
   })
 })
 
+async function definirPlano(plano: string) {
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(fs(ctx), 'clinicas', 'clinica-a'), { plano }))
+}
+
 describe('edição pela dona', () => {
   beforeEach(prepararClinicaDaAna)
 
-  it('altera nome, cor e dia de fechamento', async () => {
+  it('altera nome e dia de fechamento', async () => {
     const ana = fs(env.authenticatedContext('ana'))
-    await assertSucceeds(updateDoc(doc(ana, 'clinicas', 'clinica-a'), { nome: 'Nova', corDestaque: '#1d4ed8', diaFechamento: 5 }))
+    await assertSucceeds(updateDoc(doc(ana, 'clinicas', 'clinica-a'), { nome: 'Nova', diaFechamento: 5 }))
+  })
+
+  it('cor e logo próprias só no plano Personalizado; o plano não é alterado pelo app', async () => {
+    const ana = fs(env.authenticatedContext('ana'))
+    await assertFails(updateDoc(doc(ana, 'clinicas', 'clinica-a'), { corDestaque: '#1d4ed8' }))
+    await assertFails(updateDoc(doc(ana, 'clinicas', 'clinica-a'), { logoUrl: 'https://exemplo.test/logo.png' }))
+    await assertFails(updateDoc(doc(ana, 'clinicas', 'clinica-a'), { plano: 'personalizado' }))
+    await definirPlano('personalizado')
+    await assertSucceeds(updateDoc(doc(ana, 'clinicas', 'clinica-a'), { corDestaque: '#1d4ed8' }))
+    await assertFails(updateDoc(doc(ana, 'clinicas', 'clinica-a'), { plano: 'essencial' }))
+  })
+
+  it('não cria clínica já no plano Personalizado', async () => {
+    await assertFails(loteCriarClinica(fs(env.authenticatedContext('bia')), 'bia', 'clinica-b', { plano: 'personalizado' }).commit())
+  })
+
+  it('define a comissão dos membros, e só a comissão', async () => {
+    const ana = fs(env.authenticatedContext('ana'))
+    const membro = doc(ana, 'clinicas/clinica-a/membros/ana')
+    await assertSucceeds(updateDoc(membro, { comissaoPct: 40 }))
+    await assertFails(updateDoc(membro, { comissaoPct: 140 }))
+    await assertFails(updateDoc(membro, { papel: 'fisio' }))
+    await assertFails(updateDoc(doc(fs(env.authenticatedContext('bruno')), 'clinicas/clinica-a/membros/ana'), { comissaoPct: 10 }))
   })
 
   it('não troca o dono, não grava valores inválidos, não apaga', async () => {
@@ -266,12 +293,88 @@ describe('sessões e planejamento', () => {
   })
 })
 
+describe('financeiro', () => {
+  const C = 'clinicas/clinica-a'
+  beforeEach(async () => {
+    await prepararClinicaDaAna()
+    await setDoc(doc(fs(env.authenticatedContext('ana')), `${C}/pacientes/p1`), dadosPaciente('ana'))
+  })
+  const pacote = (extra: Record<string, unknown> = {}) => ({
+    pacienteId: 'p1', pacienteNome: 'Maria Teste', descricao: '12 sessões', valorTotalCentavos: 204_000, qtdSessoes: 12, dataVenda: '2026-11-18',
+    criadoPor: 'ana', criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra,
+  })
+  const pagamento = (extra: Record<string, unknown> = {}) => ({
+    pacienteId: 'p1', pacienteNome: 'Maria Teste', pacoteId: 'pac1', data: '2026-11-18', valorCentavos: 102_000, forma: 'pix', obs: '',
+    criadoPor: 'ana', criadoEm: serverTimestamp(), ...extra,
+  })
+  const despesa = (extra: Record<string, unknown> = {}) => ({
+    data: '2026-11-05', descricao: 'Aluguel da sala', categoria: 'Aluguel', valorCentavos: 150_000,
+    criadoPor: 'ana', criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra,
+  })
+  const fechamento = (mes: string) => ({ mes, resumo: { realizadoCentavos: 0 }, automatico: false, fechadoPor: 'ana', fechadoEm: serverTimestamp() })
+
+  it('dona registra pacote, pagamento e despesa', async () => {
+    const ana = fs(env.authenticatedContext('ana'))
+    await assertSucceeds(setDoc(doc(ana, `${C}/pacotes/pac1`), pacote()))
+    await assertSucceeds(setDoc(doc(ana, `${C}/pagamentos/pg1`), pagamento()))
+    await assertSucceeds(setDoc(doc(ana, `${C}/despesas/d1`), despesa()))
+    await assertSucceeds(setDoc(doc(ana, `${C}/sessoes/s1`), dadosSessao('ana', { pacienteId: 'p1', pacoteId: 'pac1', valorSessaoCentavos: 17_000, comissaoPct: 40 })))
+  })
+
+  it('outra clínica não vê nem grava o financeiro', async () => {
+    await setDoc(doc(fs(env.authenticatedContext('ana')), `${C}/pacotes/pac1`), pacote())
+    const bruno = fs(env.authenticatedContext('bruno'))
+    await assertFails(getDoc(doc(bruno, `${C}/pacotes/pac1`)))
+    await assertFails(setDoc(doc(bruno, `${C}/despesas/d1`), despesa({ criadoPor: 'bruno' })))
+    await assertFails(setDoc(doc(bruno, `${C}/fechamentos/2026-11`), { ...fechamento('2026-11'), fechadoPor: 'bruno' }))
+  })
+
+  it('recusa valores inválidos', async () => {
+    const ana = fs(env.authenticatedContext('ana'))
+    await assertFails(setDoc(doc(ana, `${C}/pacotes/x`), pacote({ valorTotalCentavos: 2040.5 })))
+    await assertFails(setDoc(doc(ana, `${C}/pacotes/x`), pacote({ qtdSessoes: 0 })))
+    await assertFails(setDoc(doc(ana, `${C}/pacotes/x`), pacote({ pacienteId: 'nao-existe' })))
+    await assertFails(setDoc(doc(ana, `${C}/pagamentos/x`), pagamento({ valorCentavos: 0 })))
+    await assertFails(setDoc(doc(ana, `${C}/pagamentos/x`), pagamento({ forma: 'cheque-voador' })))
+    await assertFails(setDoc(doc(ana, `${C}/despesas/x`), despesa({ valorCentavos: -10 })))
+    await assertFails(setDoc(doc(ana, `${C}/sessoes/x`), dadosSessao('ana', { comissaoPct: 120 })))
+  })
+
+  it('mês fechado trava o financeiro, mas a evolução continua editável', async () => {
+    const ana = fs(env.authenticatedContext('ana'))
+    await setDoc(doc(ana, `${C}/sessoes/s1`), dadosSessao('ana', { inicio: '2026-11-20T08:00', status: 'realizada', valorSessaoCentavos: 17_000 }))
+    await setDoc(doc(ana, `${C}/despesas/d1`), despesa())
+    await assertSucceeds(setDoc(doc(ana, `${C}/fechamentos/2026-11`), fechamento('2026-11')))
+
+    await assertFails(updateDoc(doc(ana, `${C}/sessoes/s1`), { status: 'falta_nao_cobrada', atualizadoEm: serverTimestamp() }))
+    await assertFails(updateDoc(doc(ana, `${C}/sessoes/s1`), { valorSessaoCentavos: 1, atualizadoEm: serverTimestamp() }))
+    await assertSucceeds(updateDoc(doc(ana, `${C}/sessoes/s1`), { evolucaoTexto: 'Complemento', atualizadoEm: serverTimestamp() }))
+    await assertFails(setDoc(doc(ana, `${C}/pagamentos/pg2`), pagamento({ data: '2026-11-30' })))
+    await assertFails(setDoc(doc(ana, `${C}/despesas/d2`), despesa({ data: '2026-11-10' })))
+    await assertFails(deleteDoc(doc(ana, `${C}/despesas/d1`)))
+    await assertSucceeds(setDoc(doc(ana, `${C}/despesas/d3`), despesa({ data: '2026-12-05' })))
+
+    // Fechamento não é editado; reabrir (apagar) libera de novo.
+    await assertFails(updateDoc(doc(ana, `${C}/fechamentos/2026-11`), { resumo: {} }))
+    await assertSucceeds(deleteDoc(doc(ana, `${C}/fechamentos/2026-11`)))
+    await assertSucceeds(deleteDoc(doc(ana, `${C}/despesas/d1`)))
+  })
+})
+
 describe('logo (arquivos)', () => {
-  beforeEach(prepararClinicaDaAna)
+  beforeEach(async () => {
+    await prepararClinicaDaAna()
+    await definirPlano('personalizado')
+  })
   const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
 
   it('dona envia logo PNG', async () => {
     await assertSucceeds(uploadBytes(ref(st(env.authenticatedContext('ana')), 'clinicas/clinica-a/logo/logo'), png, { contentType: 'image/png' }))
+  })
+
+  it('no plano Essencial não há envio de logo', async () => {
+    await definirPlano('essencial')
+    await assertFails(uploadBytes(ref(st(env.authenticatedContext('ana')), 'clinicas/clinica-a/logo/logo'), png, { contentType: 'image/png' }))
   })
 
   it('outro usuário não envia logo na clínica da Ana', async () => {

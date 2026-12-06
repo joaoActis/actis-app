@@ -14,6 +14,8 @@ service firebase.storage {
         && firestore.exists(/databases/(default)/documents/clinicas/$(cid)/membros/$(request.auth.uid))
         && membro().data.papel == 'dono'
         && membro().data.ativo == true
+        // Logo própria é recurso do plano Personalizado.
+        && firestore.get(/databases/(default)/documents/clinicas/$(cid)).data.get('plano', 'essencial') == 'personalizado'
         && request.resource != null
         && request.resource.size < 2 * 1024 * 1024
         && request.resource.contentType.matches('image/(png|jpeg|webp)');

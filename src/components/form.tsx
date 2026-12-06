@@ -104,6 +104,60 @@ export function EntradaNumero({
   )
 }
 
+/** Valor em reais (aceita vírgula); trabalha em centavos. */
+export function EntradaDinheiro({
+  centavos,
+  onChange,
+  rotulo,
+  className,
+}: {
+  centavos: number | null
+  onChange: (centavos: number | null) => void
+  rotulo: string
+  className?: string
+}) {
+  const id = useId()
+  const formatar = (c: number | null) => (c == null ? '' : (c / 100).toFixed(2).replace('.', ','))
+  const [texto, setTexto] = useState(formatar(centavos))
+  const ultimo = useRef(centavos)
+  useEffect(() => {
+    if (centavos !== ultimo.current) {
+      ultimo.current = centavos
+      setTexto(formatar(centavos))
+    }
+  }, [centavos])
+
+  function alterar(t: string) {
+    const limpo = t.replace(/[^\d,.]/g, '')
+    setTexto(limpo)
+    // "2.040,50" → 2040.50 ; "2040.5" → 2040.5
+    const normal = limpo.includes(',') ? limpo.replace(/\./g, '').replace(',', '.') : limpo
+    const n = normal === '' ? null : Number(normal)
+    const c = n == null || Number.isNaN(n) ? null : Math.round(n * 100)
+    ultimo.current = c
+    onChange(c)
+  }
+
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700">{rotulo}</label>
+      <div className="relative">
+        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-slate-500">R$</span>
+        <input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          value={texto}
+          onChange={(e) => alterar(e.target.value)}
+          onBlur={() => setTexto(formatar(ultimo.current))}
+          placeholder="0,00"
+          className={clsx(estiloEntrada, 'border-slate-300 pl-10 tabular-nums')}
+        />
+      </div>
+    </div>
+  )
+}
+
 /** Janela sobreposta (fecha com Esc ou no X). */
 export function Modal({ aberto, onFechar, titulo, children, largura = 'max-w-2xl' }: { aberto: boolean; onFechar: () => void; titulo: string; children: ReactNode; largura?: string }) {
   const ref = useRef<HTMLDialogElement>(null)

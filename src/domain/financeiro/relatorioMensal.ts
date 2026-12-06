@@ -1,6 +1,6 @@
 import { aplicarPercentual } from './dinheiro'
-import { consomeSessao, mesDe, totalPagoAte } from './sessoes'
-import type { Despesa, Pacote, Sessao } from './tipos'
+import { consomeSessao, mesDe, totalPago } from './sessoes'
+import type { Despesa, Pacote, Pagamento, Sessao } from './tipos'
 
 export interface ResumoFisio {
   fisioId: string
@@ -16,6 +16,8 @@ export interface RelatorioMensal {
   vendidoCentavos: number
   /** Faturamento real por competência: sessões realizadas + faltas cobradas no mês. */
   realizadoCentavos: number
+  sessoesRealizadas: number
+  faltasCobradas: number
   /** Dinheiro que entrou no mês (pagamentos). */
   recebidoCentavos: number
   despesasCentavos: number
@@ -24,10 +26,13 @@ export interface RelatorioMensal {
   /** Total ainda não pago dos pacotes vendidos até o fim do mês. */
   aReceberCentavos: number
   comissoesCentavos: number
+  /** Sessões avulsas realizadas/cobradas no mês sem valor definido (para conferir). */
+  avulsasSemValor: number
   porFisio: ResumoFisio[]
+  despesasPorCategoria: { categoria: string; valorCentavos: number }[]
 }
 
-function ultimoDiaDoMes(mes: string): string {
+export function ultimoDiaDoMes(mes: string): string {
   const [ano, m] = mes.split('-').map(Number)
   const dia = new Date(ano, m, 0).getDate()
   return `${mes}-${String(dia).padStart(2, '0')}`
@@ -35,40 +40,32 @@ function ultimoDiaDoMes(mes: string): string {
 
 export function gerarRelatorioMensal(
   mes: string,
-  dados: { pacotes: Pacote[]; sessoes: Sessao[]; despesas: Despesa[] },
+  dados: { pacotes: Pacote[]; pagamentos: Pagamento[]; sessoes: Sessao[]; despesas: Despesa[] },
 ): RelatorioMensal {
-  const { pacotes, sessoes, despesas } = dados
+  const { pacotes, pagamentos, sessoes, despesas } = dados
   const fimDoMes = ultimoDiaDoMes(mes)
 
-  const vendidoCentavos = pacotes
-    .filter((p) => mesDe(p.dataVenda) === mes)
-    .reduce((s, p) => s + p.valorTotalCentavos, 0)
+  const vendidoCentavos = pacotes.filter((p) => mesDe(p.dataVenda) === mes).reduce((s, p) => s + p.valorTotalCentavos, 0)
+  const recebidoCentavos = pagamentos.filter((pg) => mesDe(pg.data) === mes).reduce((s, pg) => s + pg.valorCentavos, 0)
 
-  const recebidoCentavos = pacotes
-    .flatMap((p) => p.pagamentos)
-    .filter((pg) => mesDe(pg.data) === mes)
-    .reduce((s, pg) => s + pg.valorCentavos, 0)
-
-  const despesasCentavos = despesas
-    .filter((d) => mesDe(d.data) === mes)
-    .reduce((s, d) => s + d.valorCentavos, 0)
+  const doMes = despesas.filter((d) => mesDe(d.data) === mes)
+  const despesasCentavos = doMes.reduce((s, d) => s + d.valorCentavos, 0)
+  const categorias = new Map<string, number>()
+  for (const d of doMes) categorias.set(d.categoria, (categorias.get(d.categoria) ?? 0) + d.valorCentavos)
+  const despesasPorCategoria = [...categorias].map(([categoria, valorCentavos]) => ({ categoria, valorCentavos })).sort((a, b) => b.valorCentavos - a.valorCentavos)
 
   const aReceberCentavos = pacotes
     .filter((p) => p.dataVenda <= fimDoMes)
-    .reduce((s, p) => s + Math.max(p.valorTotalCentavos - totalPagoAte(p, fimDoMes), 0), 0)
+    .reduce((s, p) => s + Math.max(p.valorTotalCentavos - totalPago(pagamentos, { pacoteId: p.id, ateData: fimDoMes }), 0), 0)
 
   const porFisioMapa = new Map<string, ResumoFisio>()
   let realizadoCentavos = 0
+  let avulsasSemValor = 0
   for (const sessao of sessoes) {
     if (mesDe(sessao.inicio) !== mes || !consomeSessao(sessao.status)) continue
+    if (!sessao.pacoteId && !sessao.valorSessaoCentavos) avulsasSemValor++
     realizadoCentavos += sessao.valorSessaoCentavos
-    const r = porFisioMapa.get(sessao.fisioId) ?? {
-      fisioId: sessao.fisioId,
-      sessoesRealizadas: 0,
-      faltasCobradas: 0,
-      faturamentoCentavos: 0,
-      comissaoCentavos: 0,
-    }
+    const r = porFisioMapa.get(sessao.fisioId) ?? { fisioId: sessao.fisioId, sessoesRealizadas: 0, faltasCobradas: 0, faturamentoCentavos: 0, comissaoCentavos: 0 }
     if (sessao.status === 'realizada') r.sessoesRealizadas++
     else r.faltasCobradas++
     r.faturamentoCentavos += sessao.valorSessaoCentavos
@@ -81,11 +78,15 @@ export function gerarRelatorioMensal(
     mes,
     vendidoCentavos,
     realizadoCentavos,
+    sessoesRealizadas: porFisio.reduce((s, f) => s + f.sessoesRealizadas, 0),
+    faltasCobradas: porFisio.reduce((s, f) => s + f.faltasCobradas, 0),
     recebidoCentavos,
     despesasCentavos,
     saldoCaixaCentavos: recebidoCentavos - despesasCentavos,
     aReceberCentavos,
     comissoesCentavos: porFisio.reduce((s, f) => s + f.comissaoCentavos, 0),
+    avulsasSemValor,
     porFisio,
+    despesasPorCategoria,
   }
 }

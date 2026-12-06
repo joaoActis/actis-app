@@ -4,7 +4,7 @@ import { createContext, useContext } from 'react'
 import { Link, NavLink, Outlet, useParams } from 'react-router-dom'
 import { useClinica } from '../../clinica/ClinicaProvider'
 import { Alerta, Carregando } from '../../components/form'
-import { Cartao, EmConstrucao } from '../../components/ui'
+import { Cartao } from '../../components/ui'
 import { idadeEm } from '../../domain/avaliacao/calculos'
 import type { Avaliacao } from '../../domain/avaliacao/tipos'
 import { dataBR, hoje } from '../../lib/datas'
@@ -152,8 +152,4 @@ export function AbaResumo() {
       </Cartao>
     </div>
   )
-}
-
-export function AbaFinanceiroPaciente() {
-  return <EmConstrucao fase="Fase 4" itens={['Pacotes contratados e sessões restantes', 'Pagamentos e valores em aberto']} />
 }

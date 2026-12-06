@@ -7,10 +7,13 @@ export function CamposClinica({
   dados,
   erros,
   onChange,
+  mostrarCor = false,
 }: {
   dados: DadosClinicaEditaveis
   erros: ErrosClinica
   onChange: (d: DadosClinicaEditaveis) => void
+  /** Cor própria só no plano Personalizado. */
+  mostrarCor?: boolean
 }) {
   return (
     <div className="space-y-5">
@@ -22,7 +25,7 @@ export function CamposClinica({
         ajuda="Aparece no topo do sistema e nos relatórios. Se atende sozinho, pode usar seu nome."
         maxLength={120}
       />
-      <SeletorCor valor={dados.corDestaque} onChange={(corDestaque) => onChange({ ...dados, corDestaque })} />
+      {mostrarCor && <SeletorCor valor={dados.corDestaque} onChange={(corDestaque) => onChange({ ...dados, corDestaque })} />}
       <Campo
         rotulo="Dia do fechamento financeiro"
         type="number"

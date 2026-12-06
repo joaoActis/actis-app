@@ -10,15 +10,22 @@ export interface NovaSessao {
   pacienteNome: string
   fisioId: string
   duracaoMin: number
+  /** Pacote ao qual as sessões pertencem; nulo = avulsa. */
+  pacoteId: string | null
+  /** Comissão do fisio no momento do agendamento (0–100). */
+  comissaoPct: number
 }
 
-function base(n: NovaSessao, inicio: string, criadoPor: string) {
+function base(n: NovaSessao, inicio: string, criadoPor: string, valorSessaoCentavos: number) {
   return {
     pacienteId: n.pacienteId,
     pacienteNome: n.pacienteNome,
     fisioId: n.fisioId,
     inicio,
     duracaoMin: n.duracaoMin,
+    pacoteId: n.pacoteId,
+    valorSessaoCentavos,
+    comissaoPct: n.comissaoPct,
     status: 'agendada' as StatusSessao,
     evolucaoTexto: '',
     prescricao: [] as ItemPrescricao[],
@@ -31,17 +38,29 @@ function base(n: NovaSessao, inicio: string, criadoPor: string) {
   }
 }
 
-/** Agenda uma ou várias sessões (série) numa única gravação. */
-export async function agendarSessoes(cid: string, uid: string, n: NovaSessao, inicios: string[]): Promise<string[]> {
+/**
+ * Agenda uma ou várias sessões (série) numa única gravação.
+ * `valores[i]` = valor da sessão i em centavos (do pacote ou da sessão avulsa).
+ */
+export async function agendarSessoes(cid: string, uid: string, n: NovaSessao, inicios: string[], valores: number[]): Promise<string[]> {
   const lote = writeBatch(db)
   const ids: string[] = []
-  for (const inicio of inicios) {
+  inicios.forEach((inicio, i) => {
     const ref = doc(collection(db, caminhoSessoes(cid)))
-    lote.set(ref, base(n, inicio, uid))
+    lote.set(ref, base(n, inicio, uid, valores[i] ?? 0))
     ids.push(ref.id)
-  }
+  })
   await lote.commit()
   return ids
+}
+
+/** Liga sessões já agendadas a um pacote, com o valor de cada uma. */
+export async function vincularAoPacote(cid: string, pacoteId: string, sessoes: { id: string; valorCentavos: number }[]) {
+  const lote = writeBatch(db)
+  for (const s of sessoes) {
+    lote.update(doc(db, caminhoSessoes(cid), s.id), { pacoteId, valorSessaoCentavos: s.valorCentavos, atualizadoEm: serverTimestamp() })
+  }
+  await lote.commit()
 }
 
 export type AlteracaoSessao = Partial<Pick<SessaoAgenda, 'status' | 'evolucaoTexto' | 'prescricao' | 'dorAntes' | 'dorDepois' | 'pse' | 'inicio' | 'duracaoMin'>>
@@ -54,7 +73,16 @@ export async function atualizarSessao(cid: string, sid: string, alteracao: Alter
 export async function remarcarSessao(cid: string, uid: string, sessao: SessaoAgenda, novoInicio: string): Promise<string> {
   const lote = writeBatch(db)
   const nova = doc(collection(db, caminhoSessoes(cid)))
-  lote.set(nova, { ...base(sessao, novoInicio, uid), remarcadaDeId: sessao.id, ...(sessao.pacoteId ? { pacoteId: sessao.pacoteId } : {}) })
+  const n: NovaSessao = {
+    pacienteId: sessao.pacienteId,
+    pacienteNome: sessao.pacienteNome,
+    fisioId: sessao.fisioId,
+    duracaoMin: sessao.duracaoMin,
+    pacoteId: sessao.pacoteId ?? null,
+    comissaoPct: sessao.comissaoPct ?? 0,
+  }
+  // A nova sessão herda pacote, valor e comissão da original.
+  lote.set(nova, { ...base(n, novoInicio, uid, sessao.valorSessaoCentavos ?? 0), remarcadaDeId: sessao.id })
   lote.update(doc(db, caminhoSessoes(cid), sessao.id), { status: 'remarcada', remarcadaParaId: nova.id, atualizadoEm: serverTimestamp() })
   await lote.commit()
   return nova.id

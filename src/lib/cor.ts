@@ -1,7 +1,7 @@
 // Utilitários de cor para a cor de destaque da clínica.
 // Texto branco precisa ficar legível sobre a cor escolhida (contraste mínimo 4,5:1 — WCAG AA).
 
-export const CORES_SUGERIDAS = ['#0f766e', '#1d4ed8', '#7c3aed', '#be123c', '#b45309', '#15803d', '#334155', '#7a5f00']
+export const CORES_SUGERIDAS = ['#0b6b66', '#1d4ed8', '#7c3aed', '#be123c', '#b45309', '#15803d', '#334155', '#7a5f00']
 
 export function corHexValida(cor: string): boolean {
   return /^#[0-9a-fA-F]{6}$/.test(cor)
