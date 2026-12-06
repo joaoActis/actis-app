@@ -1,7 +1,7 @@
 import type { SessaoAgenda } from '../domain/agenda/tipos'
 import type { Pacote, Pagamento, Sessao } from '../domain/financeiro/tipos'
 import { useConsulta } from '../lib/useFirestore'
-import { caminhoPacotes, caminhoPagamentos, type PacoteDoc, type PagamentoDoc } from './servicoFinanceiro'
+import { caminhoDespesasFixas, caminhoPacotes, caminhoPagamentos, type DespesaFixaDoc, type PacoteDoc, type PagamentoDoc } from './servicoFinanceiro'
 
 const SEM_FILTRO: [] = []
 
@@ -16,6 +16,10 @@ export function usePagamentosPaciente(cid: string, pacienteId: string, ativo = t
 
 export function useTodosPacotes(cid: string, ativo = true) {
   return useConsulta<PacoteDoc>(ativo ? caminhoPacotes(cid) : null, SEM_FILTRO, 'dataVenda', 'desc')
+}
+
+export function useDespesasFixas(cid: string, ativo = true) {
+  return useConsulta<DespesaFixaDoc>(ativo ? caminhoDespesasFixas(cid) : null, SEM_FILTRO, 'inicioMes', 'asc')
 }
 
 export function useTodosPagamentos(cid: string, ativo = true) {

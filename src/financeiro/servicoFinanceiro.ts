@@ -1,4 +1,6 @@
 import { collection, deleteDoc, doc, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
+import type { DespesaFixa } from '../domain/financeiro/despesasFixas'
+import { mesAnterior } from '../domain/financeiro/fechamento'
 import type { RelatorioMensal } from '../domain/financeiro/relatorioMensal'
 import type { FormaPagamento } from '../domain/financeiro/tipos'
 import { db } from '../lib/firebase'
@@ -112,6 +114,53 @@ export async function salvarDespesa(cid: string, uid: string, d: NovaDespesa, id
 
 export async function excluirDespesa(cid: string, id: string) {
   await deleteDoc(doc(db, caminhoDespesas(cid), id))
+}
+
+// ── Despesas fixas ──
+export const caminhoDespesasFixas = (cid: string) => `clinicas/${cid}/despesasFixas`
+export type DespesaFixaDoc = DespesaFixa
+export type DadosFixa = Pick<DespesaFixa, 'descricao' | 'categoria' | 'valorCentavos' | 'diaVencimento'>
+
+export async function criarDespesaFixa(cid: string, uid: string, d: DadosFixa, inicioMes: string, fimMes: string | null = null) {
+  await setDoc(doc(collection(db, caminhoDespesasFixas(cid))), {
+    ...d,
+    descricao: d.descricao.trim(),
+    inicioMes,
+    fimMes,
+    criadoPor: uid,
+    criadoEm: serverTimestamp(),
+    atualizadoEm: serverTimestamp(),
+  })
+}
+
+/**
+ * Altera uma despesa fixa a partir de um mês. Se for o mês de início, altera direto;
+ * senão encerra a atual no mês anterior e cria outra a partir de `aPartirDe` (o passado não muda).
+ */
+export async function alterarDespesaFixa(cid: string, uid: string, fixa: DespesaFixa, d: DadosFixa, aPartirDe: string) {
+  if (aPartirDe <= fixa.inicioMes) {
+    await updateDoc(doc(db, caminhoDespesasFixas(cid), fixa.id), { ...d, descricao: d.descricao.trim(), atualizadoEm: serverTimestamp() })
+    return
+  }
+  const lote = writeBatch(db)
+  lote.update(doc(db, caminhoDespesasFixas(cid), fixa.id), { fimMes: mesAnterior(aPartirDe), atualizadoEm: serverTimestamp() })
+  lote.set(doc(collection(db, caminhoDespesasFixas(cid))), {
+    ...d,
+    descricao: d.descricao.trim(),
+    inicioMes: aPartirDe,
+    fimMes: fixa.fimMes,
+    criadoPor: uid,
+    criadoEm: serverTimestamp(),
+    atualizadoEm: serverTimestamp(),
+  })
+  await lote.commit()
+}
+
+/** Deixa de lançar a despesa fixa a partir de um mês (se nunca chegou a valer, apaga). */
+export async function encerrarDespesaFixa(cid: string, fixa: DespesaFixa, aPartirDe: string) {
+  const fim = mesAnterior(aPartirDe)
+  if (fim < fixa.inicioMes) await deleteDoc(doc(db, caminhoDespesasFixas(cid), fixa.id))
+  else await updateDoc(doc(db, caminhoDespesasFixas(cid), fixa.id), { fimMes: fim, atualizadoEm: serverTimestamp() })
 }
 
 // ── Fechamento ──

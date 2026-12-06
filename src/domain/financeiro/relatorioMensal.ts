@@ -1,5 +1,6 @@
 import { aplicarPercentual } from './dinheiro'
 import { consomeSessao, mesDe, totalPago } from './sessoes'
+import { despesasFixasDoMes, type DespesaFixa } from './despesasFixas'
 import type { Despesa, Pacote, Pagamento, Sessao } from './tipos'
 
 export interface ResumoFisio {
@@ -21,6 +22,8 @@ export interface RelatorioMensal {
   /** Dinheiro que entrou no mês (pagamentos). */
   recebidoCentavos: number
   despesasCentavos: number
+  despesasFixasCentavos: number
+  despesasVariaveisCentavos: number
   /** Recebido − despesas. */
   saldoCaixaCentavos: number
   /** Total ainda não pago dos pacotes vendidos até o fim do mês. */
@@ -40,7 +43,7 @@ export function ultimoDiaDoMes(mes: string): string {
 
 export function gerarRelatorioMensal(
   mes: string,
-  dados: { pacotes: Pacote[]; pagamentos: Pagamento[]; sessoes: Sessao[]; despesas: Despesa[] },
+  dados: { pacotes: Pacote[]; pagamentos: Pagamento[]; sessoes: Sessao[]; despesas: Despesa[]; despesasFixas?: DespesaFixa[] },
 ): RelatorioMensal {
   const { pacotes, pagamentos, sessoes, despesas } = dados
   const fimDoMes = ultimoDiaDoMes(mes)
@@ -48,8 +51,12 @@ export function gerarRelatorioMensal(
   const vendidoCentavos = pacotes.filter((p) => mesDe(p.dataVenda) === mes).reduce((s, p) => s + p.valorTotalCentavos, 0)
   const recebidoCentavos = pagamentos.filter((pg) => mesDe(pg.data) === mes).reduce((s, pg) => s + pg.valorCentavos, 0)
 
-  const doMes = despesas.filter((d) => mesDe(d.data) === mes)
-  const despesasCentavos = doMes.reduce((s, d) => s + d.valorCentavos, 0)
+  const variaveis = despesas.filter((d) => mesDe(d.data) === mes)
+  const fixas = despesasFixasDoMes(dados.despesasFixas ?? [], mes)
+  const doMes: Despesa[] = [...fixas, ...variaveis]
+  const despesasVariaveisCentavos = variaveis.reduce((s, d) => s + d.valorCentavos, 0)
+  const despesasFixasCentavos = fixas.reduce((s, d) => s + d.valorCentavos, 0)
+  const despesasCentavos = despesasFixasCentavos + despesasVariaveisCentavos
   const categorias = new Map<string, number>()
   for (const d of doMes) categorias.set(d.categoria, (categorias.get(d.categoria) ?? 0) + d.valorCentavos)
   const despesasPorCategoria = [...categorias].map(([categoria, valorCentavos]) => ({ categoria, valorCentavos })).sort((a, b) => b.valorCentavos - a.valorCentavos)
@@ -82,6 +89,8 @@ export function gerarRelatorioMensal(
     faltasCobradas: porFisio.reduce((s, f) => s + f.faltasCobradas, 0),
     recebidoCentavos,
     despesasCentavos,
+    despesasFixasCentavos,
+    despesasVariaveisCentavos,
     saldoCaixaCentavos: recebidoCentavos - despesasCentavos,
     aReceberCentavos,
     comissoesCentavos: porFisio.reduce((s, f) => s + f.comissaoCentavos, 0),

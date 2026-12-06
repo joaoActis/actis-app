@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { aplicarPercentual, dividirEmParcelas, formatarReais } from './dinheiro'
 import { despesasExemplo, pacoteExemplo, pagamentosExemplo, sessoesDoExemplo } from './exemplo'
+import { despesasFixasDoMes, type DespesaFixa } from './despesasFixas'
 import { dataDeFechamento, mesEstaTravado, mesParaFecharHoje } from './fechamento'
 import { gerarRelatorioMensal } from './relatorioMensal'
 import { saldoDoPacote, saldoDoPaciente, valoresParaNovasSessoes } from './sessoes'
@@ -107,6 +108,26 @@ describe('saldo do paciente', () => {
     const avulsa: Sessao = { id: 'av', pacienteId: 'paciente-a', fisioId: 'f', pacoteId: null, inicio: '2026-12-20T10:00', status: 'realizada', valorSessaoCentavos: 20_000, comissaoPct: 0 }
     const s = saldoDoPaciente([pacoteExemplo], pagamentosExemplo.slice(0, 1), [...sessoesDoExemplo(), avulsa])
     expect(s).toEqual({ devidoCentavos: 224_000, pagoCentavos: 102_000, saldoCentavos: 122_000 })
+  })
+})
+
+describe('despesas fixas e variáveis', () => {
+  const aluguel: DespesaFixa = { id: 'f1', descricao: 'Aluguel', categoria: 'Aluguel', valorCentavos: 150_000, diaVencimento: 31, inicioMes: '2026-11', fimMes: '2027-01' }
+  const reajuste: DespesaFixa = { ...aluguel, id: 'f2', valorCentavos: 165_000, inicioMes: '2027-02', fimMes: null }
+
+  it('lança a fixa em todos os meses do período, com vencimento ajustado ao mês', () => {
+    expect(despesasFixasDoMes([aluguel], '2026-10')).toEqual([])
+    expect(despesasFixasDoMes([aluguel], '2026-11')[0]).toMatchObject({ data: '2026-11-30', valorCentavos: 150_000, fixaId: 'f1' })
+    expect(despesasFixasDoMes([aluguel, reajuste], '2027-02')).toHaveLength(1)
+    expect(despesasFixasDoMes([aluguel, reajuste], '2027-02')[0]).toMatchObject({ data: '2027-02-28', valorCentavos: 165_000 })
+  })
+
+  it('o relatório soma fixas e variáveis e separa os dois totais', () => {
+    const nov = gerarRelatorioMensal('2026-11', { ...dados(sessoesDoExemplo()), despesasFixas: [aluguel] })
+    expect(nov.despesasFixasCentavos).toBe(150_000)
+    expect(nov.despesasVariaveisCentavos).toBe(150_000) // despesasExemplo
+    expect(nov.despesasCentavos).toBe(300_000)
+    expect(nov.saldoCaixaCentavos).toBe(102_000 - 300_000)
   })
 })
 

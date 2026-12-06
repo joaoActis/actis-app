@@ -8,15 +8,27 @@ import { gerarRelatorioMensal } from '../domain/financeiro/relatorioMensal'
 import { db } from '../lib/firebase'
 import { hoje } from '../lib/datas'
 import { paraPacote, paraPagamento, paraSessao } from './hooks'
-import { caminhoDespesas, caminhoFechamentos, caminhoPacotes, caminhoPagamentos, fecharMes, type DespesaDoc, type PacoteDoc, type PagamentoDoc } from './servicoFinanceiro'
+import {
+  caminhoDespesas,
+  caminhoDespesasFixas,
+  caminhoFechamentos,
+  caminhoPacotes,
+  caminhoPagamentos,
+  fecharMes,
+  type DespesaDoc,
+  type DespesaFixaDoc,
+  type PacoteDoc,
+  type PagamentoDoc,
+} from './servicoFinanceiro'
 
 /** Lê do banco tudo o que o relatório de um mês precisa e gera o relatório. */
 export async function calcularRelatorio(cid: string, mes: string) {
   const ini = `${mes}-01`
   const fim = `${proximoMes(mes)}-01`
-  const [pacotes, pagamentos, despesas, sessoes] = await Promise.all([
+  const [pacotes, pagamentos, fixas, despesas, sessoes] = await Promise.all([
     getDocs(collection(db, caminhoPacotes(cid))),
     getDocs(collection(db, caminhoPagamentos(cid))),
+    getDocs(collection(db, caminhoDespesasFixas(cid))),
     getDocs(query(collection(db, caminhoDespesas(cid)), where('data', '>=', ini), where('data', '<', fim))),
     getDocs(query(collection(db, caminhoSessoes(cid)), where('inicio', '>=', ini), where('inicio', '<', fim))),
   ])
@@ -25,6 +37,7 @@ export async function calcularRelatorio(cid: string, mes: string) {
     pacotes: ler<PacoteDoc>(pacotes).map(paraPacote),
     pagamentos: ler<PagamentoDoc>(pagamentos).map(paraPagamento),
     despesas: ler<DespesaDoc>(despesas),
+    despesasFixas: ler<DespesaFixaDoc>(fixas),
     sessoes: ler<SessaoAgenda>(sessoes).map(paraSessao),
   })
 }

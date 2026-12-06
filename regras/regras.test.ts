@@ -354,6 +354,17 @@ describe('financeiro', () => {
     await assertFails(deleteDoc(doc(ana, `${C}/despesas/d1`)))
     await assertSucceeds(setDoc(doc(ana, `${C}/despesas/d3`), despesa({ data: '2026-12-05' })))
 
+    // Despesa fixa que começou em mês fechado: só pode ser encerrada.
+    const fixa = { descricao: 'Aluguel', categoria: 'Aluguel', valorCentavos: 150_000, diaVencimento: 5, inicioMes: '2026-11', fimMes: null, criadoPor: 'ana', criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp() }
+    await assertFails(setDoc(doc(ana, `${C}/despesasFixas/f1`), fixa))
+    await assertSucceeds(setDoc(doc(ana, `${C}/despesasFixas/f2`), { ...fixa, inicioMes: '2026-12' }))
+    await assertFails(setDoc(doc(ana, `${C}/despesasFixas/f3`), { ...fixa, inicioMes: '2026-12', fimMes: '2026-10' }))
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(fs(ctx), `${C}/despesasFixas/f1`), { ...fixa, atualizadoEm: new Date() }))
+    await assertFails(updateDoc(doc(ana, `${C}/despesasFixas/f1`), { valorCentavos: 1, atualizadoEm: serverTimestamp() }))
+    await assertSucceeds(updateDoc(doc(ana, `${C}/despesasFixas/f1`), { fimMes: '2026-12', atualizadoEm: serverTimestamp() }))
+    await assertFails(deleteDoc(doc(ana, `${C}/despesasFixas/f1`)))
+    await assertFails(getDoc(doc(fs(env.authenticatedContext('bruno')), `${C}/despesasFixas/f2`)))
+
     // Fechamento não é editado; reabrir (apagar) libera de novo.
     await assertFails(updateDoc(doc(ana, `${C}/fechamentos/2026-11`), { resumo: {} }))
     await assertSucceeds(deleteDoc(doc(ana, `${C}/fechamentos/2026-11`)))

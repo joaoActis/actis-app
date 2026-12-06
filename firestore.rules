@@ -262,6 +262,33 @@ service cloud.firestore {
         allow delete: if dono(cid) && !mesFechado(cid, resource.data.data);
       }
 
+      // Despesas fixas (lançadas todo mês de inicioMes até fimMes).
+      // Depois que um mês do período foi fechado, só dá para encerrar (mudar fimMes): reajustes
+      // viram uma nova despesa fixa a partir do mês seguinte, preservando o passado.
+      match /despesasFixas/{id} {
+        function fixaValida(d) {
+          return d.keys().hasOnly(['descricao', 'categoria', 'valorCentavos', 'diaVencimento', 'inicioMes', 'fimMes', 'criadoPor', 'criadoEm', 'atualizadoEm'])
+            && d.descricao is string && d.descricao.size() >= 1 && d.descricao.size() <= 120
+            && d.categoria is string && d.categoria.size() >= 1 && d.categoria.size() <= 60
+            && centavos(d.valorCentavos) && d.valorCentavos > 0
+            && d.diaVencimento is int && d.diaVencimento >= 1 && d.diaVencimento <= 31
+            && d.inicioMes is string && d.inicioMes.matches('^[0-9]{4}-[0-9]{2}$')
+            && (d.fimMes == null || (d.fimMes is string && d.fimMes.matches('^[0-9]{4}-[0-9]{2}$') && d.fimMes >= d.inicioMes))
+            && d.atualizadoEm == request.time;
+        }
+        allow read: if dono(cid);
+        allow create: if dono(cid) && fixaValida(request.resource.data)
+          && request.resource.data.criadoPor == request.auth.uid
+          && request.resource.data.criadoEm == request.time
+          && !mesFechado(cid, request.resource.data.inicioMes);
+        allow update: if dono(cid) && fixaValida(request.resource.data)
+          && request.resource.data.criadoPor == resource.data.criadoPor
+          && request.resource.data.criadoEm == resource.data.criadoEm
+          && (!mesFechado(cid, resource.data.inicioMes)
+              || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fimMes', 'atualizadoEm']));
+        allow delete: if dono(cid) && !mesFechado(cid, resource.data.inicioMes);
+      }
+
       // Fechamento mensal: fotografia consolidada do mês. Reabrir = apagar (só a dona/o dono).
       match /fechamentos/{mes} {
         allow read: if dono(cid);
