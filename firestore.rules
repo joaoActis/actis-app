@@ -43,6 +43,23 @@ service cloud.firestore {
         && d.observacoes is string && d.observacoes.size() <= 5000
         && d.atualizadoEm == request.time;
     }
+    function notaOuNulo(v) {
+      return v == null || ((v is int || v is float) && v >= 0 && v <= 10);
+    }
+    function sessaoValida(d) {
+      return d.keys().hasOnly(['pacienteId', 'pacienteNome', 'fisioId', 'inicio', 'duracaoMin', 'status', 'evolucaoTexto',
+                               'prescricao', 'dorAntes', 'dorDepois', 'pse', 'remarcadaDeId', 'remarcadaParaId', 'pacoteId',
+                               'criadoPor', 'criadoEm', 'atualizadoEm'])
+        && d.pacienteId is string && d.pacienteNome is string
+        && d.fisioId is string
+        && d.inicio is string && d.inicio.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$')
+        && d.duracaoMin is int && d.duracaoMin >= 5 && d.duracaoMin <= 480
+        && d.status in ['agendada', 'realizada', 'falta_cobrada', 'falta_nao_cobrada', 'remarcada']
+        && d.evolucaoTexto is string && d.evolucaoTexto.size() <= 20000
+        && d.prescricao is list && d.prescricao.size() <= 100
+        && notaOuNulo(d.dorAntes) && notaOuNulo(d.dorDepois) && notaOuNulo(d.pse)
+        && d.atualizadoEm == request.time;
+    }
     function avaliacaoValida(d) {
       return d.keys().hasOnly(['data', 'tipo', 'anamnese', 'esporte', 'exameFisico', 'pesoKg', 'alturaCm', 'testes',
                                'criadoPor', 'criadoEm', 'atualizadoEm'])
@@ -119,6 +136,31 @@ service cloud.firestore {
             && request.resource.data.criadoPor == resource.data.criadoPor;
           allow delete: if membroAtivo(cid);
         }
+
+        // Planejamento do tratamento (documento único "atual").
+        match /planejamento/{doc} {
+          allow read: if membroAtivo(cid);
+          allow write: if membroAtivo(cid) && doc == 'atual'
+            && request.resource.data.keys().hasOnly(['metaCurto', 'metaMedio', 'metaLongo', 'fases', 'atualizadoEm', 'atualizadoPor'])
+            && request.resource.data.fases is list && request.resource.data.fases.size() <= 30
+            && request.resource.data.atualizadoPor == request.auth.uid
+            && request.resource.data.atualizadoEm == request.time;
+        }
+      }
+
+      // ── Sessões (agenda + evolução) ────────────────────────────
+      match /sessoes/{sid} {
+        allow read: if membroAtivo(cid);
+        allow create: if membroAtivo(cid) && sessaoValida(request.resource.data)
+          && request.resource.data.criadoPor == request.auth.uid
+          && request.resource.data.criadoEm == request.time
+          && exists(/databases/$(database)/documents/clinicas/$(cid)/pacientes/$(request.resource.data.pacienteId));
+        allow update: if membroAtivo(cid) && sessaoValida(request.resource.data)
+          && request.resource.data.pacienteId == resource.data.pacienteId
+          && request.resource.data.criadoPor == resource.data.criadoPor
+          && request.resource.data.criadoEm == resource.data.criadoEm;
+        // Só sessões ainda não atendidas podem ser apagadas (as demais afetam histórico e financeiro).
+        allow delete: if membroAtivo(cid) && resource.data.status == 'agendada';
       }
 
       // Testes personalizados da biblioteca da clínica.

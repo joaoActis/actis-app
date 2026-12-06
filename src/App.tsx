@@ -5,10 +5,14 @@ import { AbaAvaliacoes } from './pages/avaliacoes/AbaAvaliacoes'
 import { FormAvaliacao } from './pages/avaliacoes/FormAvaliacao'
 import { Configuracoes } from './pages/Configuracoes'
 import { Financeiro } from './pages/Financeiro'
-import { Agenda, Inicio, Relatorios } from './pages/Paginas'
+import { Agenda } from './pages/agenda/Agenda'
+import { PaginaSessao } from './pages/agenda/PaginaSessao'
+import { Inicio } from './pages/Inicio'
+import { Relatorios } from './pages/Paginas'
+import { AbaDorCarga, AbaEvolucoes, AbaPlanejamento } from './pages/pacientes/AbasSessoes'
 import { FormPaciente } from './pages/pacientes/FormPaciente'
 import { ListaPacientes } from './pages/pacientes/ListaPacientes'
-import { AbaDorCarga, AbaEvolucoes, AbaFinanceiroPaciente, AbaPlanejamento, AbaResumo, PerfilPaciente } from './pages/pacientes/PerfilPaciente'
+import { AbaFinanceiroPaciente, AbaResumo, PerfilPaciente } from './pages/pacientes/PerfilPaciente'
 
 const router = createBrowserRouter([
   {
@@ -16,6 +20,7 @@ const router = createBrowserRouter([
     children: [
       { path: '/', element: <Inicio /> },
       { path: '/agenda', element: <Agenda /> },
+      { path: '/agenda/sessoes/:sessaoId', element: <PaginaSessao /> },
       { path: '/pacientes', element: <ListaPacientes /> },
       { path: '/pacientes/novo', element: <FormPaciente /> },
       { path: '/pacientes/:pacienteId/editar', element: <FormPaciente /> },

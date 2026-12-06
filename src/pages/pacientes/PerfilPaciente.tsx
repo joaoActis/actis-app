@@ -154,15 +154,6 @@ export function AbaResumo() {
   )
 }
 
-export function AbaPlanejamento() {
-  return <EmConstrucao fase="Fase 3" itens={['Metas de curto, médio e longo prazo', 'Fases do tratamento por semana, exibidas sobre a agenda']} />
-}
-export function AbaEvolucoes() {
-  return <EmConstrucao fase="Fase 3" itens={['Evolução de cada sessão em texto livre', 'Prescrição estruturada (exercício, séries, repetições, carga, PSE)', 'Tudo ligado à sessão da agenda']} />
-}
-export function AbaDorCarga() {
-  return <EmConstrucao fase="Fase 3" itens={['Registro de dor por sessão', 'Carga da sessão (PSE × minutos) e carga semanal', 'Gráficos de acompanhamento']} />
-}
 export function AbaFinanceiroPaciente() {
   return <EmConstrucao fase="Fase 4" itens={['Pacotes contratados e sessões restantes', 'Pagamentos e valores em aberto']} />
 }

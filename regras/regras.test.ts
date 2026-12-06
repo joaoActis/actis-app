@@ -194,6 +194,78 @@ describe('pacientes e avaliações', () => {
   })
 })
 
+function dadosSessao(uid: string, extra: Record<string, unknown> = {}) {
+  return {
+    pacienteId: 'p1',
+    pacienteNome: 'Maria Teste',
+    fisioId: uid,
+    inicio: '2026-12-07T08:00',
+    duracaoMin: 50,
+    status: 'agendada',
+    evolucaoTexto: '',
+    prescricao: [],
+    dorAntes: null,
+    dorDepois: null,
+    pse: null,
+    criadoPor: uid,
+    criadoEm: serverTimestamp(),
+    atualizadoEm: serverTimestamp(),
+    ...extra,
+  }
+}
+
+describe('sessões e planejamento', () => {
+  beforeEach(async () => {
+    await prepararClinicaDaAna()
+    await setDoc(doc(fs(env.authenticatedContext('ana')), 'clinicas/clinica-a/pacientes/p1'), dadosPaciente('ana'))
+  })
+  const caminho = 'clinicas/clinica-a/sessoes/s1'
+
+  it('agenda, registra evolução e marca como realizada', async () => {
+    const ana = fs(env.authenticatedContext('ana'))
+    await assertSucceeds(setDoc(doc(ana, caminho), dadosSessao('ana')))
+    await assertSucceeds(
+      updateDoc(doc(ana, caminho), {
+        status: 'realizada',
+        evolucaoTexto: 'Paciente evoluiu bem.',
+        prescricao: [{ exercicio: 'Agachamento', series: 3, repeticoes: '12', carga: '10 kg', pse: 6, obs: '' }],
+        dorAntes: 4,
+        dorDepois: 2,
+        pse: 6,
+        atualizadoEm: serverTimestamp(),
+      }),
+    )
+  })
+
+  it('não agenda para paciente inexistente nem com dados inválidos', async () => {
+    const ana = fs(env.authenticatedContext('ana'))
+    await assertFails(setDoc(doc(ana, caminho), dadosSessao('ana', { pacienteId: 'nao-existe' })))
+    await assertFails(setDoc(doc(ana, caminho), dadosSessao('ana', { status: 'cancelada' })))
+    await assertFails(setDoc(doc(ana, caminho), dadosSessao('ana', { inicio: '07/12/2026 08:00' })))
+    await assertFails(setDoc(doc(ana, caminho), dadosSessao('ana', { dorAntes: 11 })))
+    await assertFails(setDoc(doc(ana, caminho), dadosSessao('ana', { duracaoMin: 0 })))
+  })
+
+  it('só apaga sessão ainda agendada', async () => {
+    const ana = fs(env.authenticatedContext('ana'))
+    await setDoc(doc(ana, caminho), dadosSessao('ana'))
+    await setDoc(doc(ana, 'clinicas/clinica-a/sessoes/s2'), dadosSessao('ana', { status: 'realizada' }))
+    await assertSucceeds(deleteDoc(doc(ana, caminho)))
+    await assertFails(deleteDoc(doc(ana, 'clinicas/clinica-a/sessoes/s2')))
+  })
+
+  it('outra clínica não vê nem altera sessões e planejamento', async () => {
+    const ana = fs(env.authenticatedContext('ana'))
+    await setDoc(doc(ana, caminho), dadosSessao('ana'))
+    const plan = 'clinicas/clinica-a/pacientes/p1/planejamento/atual'
+    await assertSucceeds(setDoc(doc(ana, plan), { metaCurto: 'Reduzir dor', metaMedio: '', metaLongo: '', fases: [], atualizadoPor: 'ana', atualizadoEm: serverTimestamp() }))
+    const bruno = fs(env.authenticatedContext('bruno'))
+    await assertFails(getDoc(doc(bruno, caminho)))
+    await assertFails(updateDoc(doc(bruno, caminho), { status: 'realizada', atualizadoEm: serverTimestamp() }))
+    await assertFails(getDoc(doc(bruno, plan)))
+  })
+})
+
 describe('logo (arquivos)', () => {
   beforeEach(prepararClinicaDaAna)
   const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])

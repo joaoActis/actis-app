@@ -174,7 +174,7 @@ function Formulario({ inicial, avaliacaoId }: { inicial: DadosAvaliacao; avaliac
           </div>
         )}
 
-        <div className="sticky bottom-20 z-[5] mt-8 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur lg:bottom-4">
+        <div className="sticky bottom-2 z-[5] mt-8 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur lg:bottom-4">
           {erro && <div className="w-full"><Alerta>{erro}</Alerta></div>}
           {etapa > 0 && <Botao variante="secundario" onClick={() => setEtapa(etapa - 1)}>Anterior</Botao>}
           {etapa < ETAPAS.length - 1 && <Botao variante="secundario" onClick={() => setEtapa(etapa + 1)}>Próximo</Botao>}
