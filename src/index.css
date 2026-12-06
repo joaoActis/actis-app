@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  /* Cor da marca: definida em tempo de execução pela clínica (--brand). */
+  --color-brand: var(--brand, #0f766e);
+  --color-brand-soft: color-mix(in oklab, var(--brand, #0f766e) 12%, white);
+  --color-brand-strong: color-mix(in oklab, var(--brand, #0f766e) 80%, black);
+}
+
+html, body, #root { height: 100%; }
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+}

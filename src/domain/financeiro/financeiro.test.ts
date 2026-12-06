@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest'
+import { aplicarPercentual, dividirEmParcelas, formatarReais } from './dinheiro'
+import { despesasExemplo, pacoteExemplo, sessoesDoExemplo } from './exemplo'
+import { dataDeFechamento, mesEstaTravado, mesParaFecharHoje } from './fechamento'
+import { gerarRelatorioMensal } from './relatorioMensal'
+import { saldoDoPacote } from './sessoes'
+import type { Sessao } from './tipos'
+
+const dados = (sessoes: Sessao[]) => ({ pacotes: [pacoteExemplo], sessoes, despesas: despesasExemplo })
+
+describe('valores do pacote', () => {
+  it('R$ 2.040,00 em 12 sessões = R$ 170,00 cada', () => {
+    expect(dividirEmParcelas(204_000, 12)).toEqual(Array(12).fill(17_000))
+  })
+
+  it('resto da divisão vai para a última sessão e a soma bate', () => {
+    const p = dividirEmParcelas(100_000, 3)
+    expect(p).toEqual([33_333, 33_333, 33_334])
+    expect(p.reduce((a, b) => a + b)).toBe(100_000)
+  })
+
+  it('formata em reais', () => {
+    expect(formatarReais(102_000)).toMatch(/R\$\s?1\.020,00/)
+  })
+})
+
+describe('faturamento por competência (exemplo do usuário)', () => {
+  it('6 sessões em novembro e 6 em dezembro → R$ 1.020,00 em cada mês', () => {
+    const sessoes = sessoesDoExemplo()
+    expect(gerarRelatorioMensal('2026-11', dados(sessoes)).realizadoCentavos).toBe(102_000)
+    expect(gerarRelatorioMensal('2026-12', dados(sessoes)).realizadoCentavos).toBe(102_000)
+  })
+
+  it('o pacote vendido entra como "vendido" apenas no mês da venda', () => {
+    const sessoes = sessoesDoExemplo()
+    expect(gerarRelatorioMensal('2026-11', dados(sessoes)).vendidoCentavos).toBe(204_000)
+    expect(gerarRelatorioMensal('2026-12', dados(sessoes)).vendidoCentavos).toBe(0)
+  })
+
+  it('comissão de 40% sobre o faturamento realizado do fisio', () => {
+    const nov = gerarRelatorioMensal('2026-11', dados(sessoesDoExemplo()))
+    expect(nov.porFisio).toHaveLength(1)
+    expect(nov.porFisio[0].comissaoCentavos).toBe(40_800) // 40% de 1.020
+    expect(aplicarPercentual(17_000, 40)).toBe(6_800)
+  })
+})
+
+describe('faltas e remarcações', () => {
+  it('falta cobrada desconta do pacote e conta no faturamento e na comissão', () => {
+    const sessoes = sessoesDoExemplo({ 2: 'falta_cobrada' })
+    const nov = gerarRelatorioMensal('2026-11', dados(sessoes))
+    expect(nov.realizadoCentavos).toBe(102_000)
+    expect(nov.porFisio[0].faltasCobradas).toBe(1)
+    expect(nov.porFisio[0].sessoesRealizadas).toBe(5)
+    expect(nov.porFisio[0].comissaoCentavos).toBe(40_800)
+    expect(saldoDoPacote(pacoteExemplo, sessoes).consumidas).toBe(12)
+  })
+
+  it('falta não cobrada e remarcada não consomem o pacote nem faturam', () => {
+    const sessoes = sessoesDoExemplo({ 0: 'falta_nao_cobrada', 1: 'remarcada' })
+    const nov = gerarRelatorioMensal('2026-11', dados(sessoes))
+    expect(nov.realizadoCentavos).toBe(68_000) // 4 × 170
+    const saldo = saldoDoPacote(pacoteExemplo, sessoes)
+    expect(saldo.consumidas).toBe(10)
+    expect(saldo.restantes).toBe(2)
+    expect(saldo.acabando).toBe(true)
+  })
+
+  it('sessões apenas agendadas ainda não faturam', () => {
+    const sessoes = sessoesDoExemplo(Object.fromEntries(Array.from({ length: 12 }, (_, i) => [i, 'agendada'])))
+    expect(gerarRelatorioMensal('2026-12', dados(sessoes)).realizadoCentavos).toBe(0)
+    expect(saldoDoPacote(pacoteExemplo, sessoes)).toMatchObject({ consumidas: 0, agendadas: 12, semAgendar: 0 })
+  })
+})
+
+describe('caixa', () => {
+  it('recebido, despesas, saldo e a receber', () => {
+    const nov = gerarRelatorioMensal('2026-11', dados(sessoesDoExemplo()))
+    expect(nov.recebidoCentavos).toBe(102_000)
+    expect(nov.despesasCentavos).toBe(150_000)
+    expect(nov.saldoCaixaCentavos).toBe(-48_000)
+    expect(nov.aReceberCentavos).toBe(102_000)
+    expect(gerarRelatorioMensal('2026-12', dados(sessoesDoExemplo())).aReceberCentavos).toBe(0)
+  })
+})
+
+describe('fechamento mensal', () => {
+  it('com fechamento no dia 2, novembro é fechado em 02/12', () => {
+    expect(dataDeFechamento('2026-11', 2)).toBe('2026-12-02')
+    expect(mesParaFecharHoje('2026-12-02', 2)).toBe('2026-11')
+    expect(mesParaFecharHoje('2026-12-03', 2)).toBeNull()
+  })
+
+  it('o mês fica travado a partir da data de fechamento', () => {
+    expect(mesEstaTravado('2026-11', '2026-12-01', 2)).toBe(false)
+    expect(mesEstaTravado('2026-11', '2026-12-02', 2)).toBe(true)
+  })
+
+  it('dia inexistente usa o último dia do mês; virada de ano funciona', () => {
+    expect(dataDeFechamento('2027-01', 31)).toBe('2027-02-28')
+    expect(dataDeFechamento('2026-12', 2)).toBe('2027-01-02')
+    expect(mesParaFecharHoje('2027-01-02', 2)).toBe('2026-12')
+  })
+})
