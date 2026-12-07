@@ -71,7 +71,7 @@ export function PerfilPaciente() {
           <Link to={`/pacientes/${paciente.id}/editar`} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">
             <Pencil className="size-4" aria-hidden /> {t.comum.acoes.editar}
           </Link>
-          <Link to={`/pacientes/${paciente.id}/avaliacoes/nova`} className="inline-flex items-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-medium text-white hover:bg-brand-strong">
+          <Link to={`/pacientes/${paciente.id}/avaliacoes/nova`} className="inline-flex items-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-medium text-on-brand hover:bg-brand-hover">
             <ClipboardPlus className="size-4" aria-hidden /> {avaliacoes.length ? p.novaReavaliacao : p.novaAvaliacao}
           </Link>
         </div>
@@ -87,7 +87,7 @@ export function PerfilPaciente() {
               className={({ isActive }) =>
                 clsx(
                   '-mb-px border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap',
-                  isActive ? 'border-brand text-brand' : 'border-transparent text-slate-500 hover:text-slate-900',
+                  isActive ? 'border-brand text-brand-texto' : 'border-transparent text-slate-500 hover:text-slate-900',
                 )
               }
             >
@@ -143,7 +143,7 @@ export function AbaResumo() {
                 <p className="mt-0.5 whitespace-pre-line text-sm">{ultima.anamnese.queixaPrincipal}</p>
               </div>
             )}
-            <Link to={`/pacientes/${paciente.id}/avaliacoes`} className="mt-4 inline-block text-sm font-medium text-brand hover:underline">
+            <Link to={`/pacientes/${paciente.id}/avaliacoes`} className="mt-4 inline-block text-sm font-medium text-brand-texto hover:underline">
               {p.verAvaliacoes}
             </Link>
           </>

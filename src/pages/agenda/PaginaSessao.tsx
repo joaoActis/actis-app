@@ -147,7 +147,7 @@ function EditorSessao({ sessao }: { sessao: SessaoAgenda }) {
         {sessao.remarcadaDeId && (
           <p className="mb-4 text-sm text-slate-600">
             <Repeat2 className="mr-1 inline size-4 align-text-bottom" aria-hidden />
-            {a.remarcadaDe} <Link to={`/agenda/sessoes/${sessao.remarcadaDeId}`} className="font-medium text-brand hover:underline">{a.verOriginal}</Link>
+            {a.remarcadaDe} <Link to={`/agenda/sessoes/${sessao.remarcadaDeId}`} className="font-medium text-brand-texto hover:underline">{a.verOriginal}</Link>
           </p>
         )}
 

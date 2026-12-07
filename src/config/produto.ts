@@ -1,9 +1,10 @@
 // Nome provisório do produto. Troque aqui quando o nome definitivo for escolhido
 // (lembre de atualizar também index.html e public/manifest.webmanifest).
-export const NOME_PRODUTO = 'Fisio Sistema'
+export const NOME_PRODUTO = 'Actis System'
 
-// Identidade visual própria do app (plano Essencial).
-export const COR_PADRAO = '#0b6b66' // verde-petróleo
+// Identidade visual própria do app (plano Essencial): branco com dourado.
+export const COR_PADRAO = '#d4a017' // dourado
+export const TINTA_PRODUTO = '#231a04' // traço/texto escuro sobre o dourado (= TINTA_ESCURA de lib/cor.ts)
 
 // ── Planos ──────────────────────────────────────────────────────────
 // O plano da clínica é definido pela administração do sistema (nunca pelo próprio usuário).

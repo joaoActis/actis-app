@@ -6,7 +6,7 @@ import f400 from '@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-40
 import f600 from '@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff?url'
 import f700 from '@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-700-normal.woff?url'
 import type { Clinica } from '../clinica/tipos'
-import { COR_PADRAO, NOME_PRODUTO, visualPersonalizado } from '../config/produto'
+import { COR_PADRAO, NOME_PRODUTO, TINTA_PRODUTO, visualPersonalizado } from '../config/produto'
 import { t } from '../i18n'
 import { formatarData, hoje } from '../lib/datas'
 
@@ -78,7 +78,7 @@ function SimboloProduto({ tamanho }: { tamanho: number }) {
   return (
     <Svg width={tamanho} height={tamanho} viewBox="0 0 64 64">
       <Rect width={64} height={64} rx={16} fill={COR_PADRAO} />
-      <Path d="M12 34h10l5-12 9 22 5-10h11" fill="none" stroke="#ffffff" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M12 34h10l5-12 9 22 5-10h11" fill="none" stroke={TINTA_PRODUTO} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   )
 }

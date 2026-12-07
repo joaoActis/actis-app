@@ -78,7 +78,7 @@ export function AbaAvaliacoes() {
     return (
       <Cartao className="py-10 text-center">
         <p className="text-sm text-slate-600">{t.pacientes.nenhumaAvaliacao}</p>
-        <Link to={`/pacientes/${paciente.id}/avaliacoes/nova`} className="mt-4 inline-block rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-strong">
+        <Link to={`/pacientes/${paciente.id}/avaliacoes/nova`} className="mt-4 inline-block rounded-lg bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-hover">
           {av.primeiraAvaliacao}
         </Link>
       </Cartao>
@@ -113,7 +113,7 @@ export function AbaAvaliacoes() {
         <ul className="mt-3 divide-y divide-slate-100">
           {avaliacoes.map((a) => (
             <li key={a.id} className="flex items-center gap-2 px-5 py-3">
-              <Link to={`/pacientes/${paciente.id}/avaliacoes/${a.id}`} className="flex min-w-0 flex-1 items-center gap-3 hover:text-brand">
+              <Link to={`/pacientes/${paciente.id}/avaliacoes/${a.id}`} className="flex min-w-0 flex-1 items-center gap-3 hover:text-brand-texto">
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{formatarData(a.data)}</span>
                   <span className="block truncate text-xs text-slate-500">

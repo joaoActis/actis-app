@@ -1,6 +1,7 @@
 import { doc, onSnapshot } from 'firebase/firestore'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { COR_PADRAO, visualPersonalizado } from '../config/produto'
+import { paletaDaMarca } from '../lib/cor'
 import { db } from '../lib/firebase'
 import type { Clinica, Membro } from './tipos'
 
@@ -13,7 +14,11 @@ type EstadoClinica =
 const ClinicaContext = createContext<EstadoClinica>({ status: 'carregando' })
 
 function aplicarCor(cor: string) {
-  document.documentElement.style.setProperty('--brand', cor)
+  const { tinta, texto } = paletaDaMarca(cor)
+  const raiz = document.documentElement.style
+  raiz.setProperty('--brand', cor)
+  raiz.setProperty('--brand-tinta', tinta)
+  raiz.setProperty('--brand-texto', texto)
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', cor)
 }
 

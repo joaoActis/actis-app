@@ -175,7 +175,7 @@ function FormAgendar({ pedido, onFechar, pacientes }: { pedido: PedidoAgendament
                   onClick={() => alternarDia(d)}
                   className={clsx(
                     'min-w-11 rounded-lg border px-2 py-1.5 text-sm font-medium',
-                    dias.includes(d) ? 'border-brand bg-brand text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100',
+                    dias.includes(d) ? 'border-brand bg-brand text-on-brand' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100',
                   )}
                 >
                   {curtos[d]}

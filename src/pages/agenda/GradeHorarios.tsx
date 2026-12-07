@@ -65,7 +65,7 @@ export function GradeHorarios({
               <div key={d} className="border-l border-slate-100 px-1 py-2 text-center">
                 <button type="button" onClick={() => onAbrirDia(d)} aria-label={t.agenda.abrirDia(`${nomeDiaCurto(d)} ${Number(d.slice(8))}`)} className="mx-auto flex flex-col items-center rounded-lg px-2 py-0.5 hover:bg-slate-100">
                   <span className="text-xs text-slate-500">{nomeDiaCurto(d)}</span>
-                  <span className={clsx('text-lg font-semibold leading-tight', d === dataHoje && 'flex size-8 items-center justify-center rounded-full bg-brand text-white')}>
+                  <span className={clsx('text-lg font-semibold leading-tight', d === dataHoje && 'flex size-8 items-center justify-center rounded-full bg-brand text-on-brand')}>
                     {Number(d.slice(8))}
                   </span>
                 </button>

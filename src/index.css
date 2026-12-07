@@ -4,12 +4,14 @@
 @theme {
   --font-sans: "Plus Jakarta Sans Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
   /* Cor de destaque: a do app, ou a da clínica no plano Personalizado (--brand, definida em tempo de execução). */
-  --color-brand: var(--brand, #0b6b66);
-  --color-brand-soft: color-mix(in oklab, var(--brand, #0b6b66) 12%, white);
-  --color-brand-strong: color-mix(in oklab, var(--brand, #0b6b66) 80%, black);
-  /* Superfície escura da identidade do app (menu lateral). */
-  --color-tinta: #0f2a2c;
-  --color-tinta-suave: #1a3b3d;
+  /* brand = preenchimento (botões, barras); on-brand = texto sobre ele;
+     brand-texto = a cor em textos/ícones sobre fundo branco (escurecida se preciso). Calculadas em lib/cor.ts. */
+  --color-brand: var(--brand, #d4a017);
+  --color-on-brand: var(--brand-tinta, #231a04);
+  --color-brand-texto: var(--brand-texto, #8a680f);
+  --color-brand-hover: color-mix(in oklab, var(--brand, #d4a017) 88%, black);
+  --color-brand-soft: color-mix(in oklab, var(--brand, #d4a017) 14%, white);
+  --color-brand-strong: color-mix(in oklab, var(--brand-texto, #8a680f) 85%, black);
 }
 
 html, body, #root { height: 100%; }

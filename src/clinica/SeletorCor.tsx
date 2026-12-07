@@ -1,11 +1,11 @@
 import clsx from 'clsx'
 import { Check } from 'lucide-react'
 import { useT } from '../i18n'
-import { CORES_SUGERIDAS, corLegivelComTextoBranco } from '../lib/cor'
+import { CORES_SUGERIDAS, corDestaqueAceitavel, paletaDaMarca } from '../lib/cor'
 
 export function SeletorCor({ valor, onChange }: { valor: string; onChange: (cor: string) => void }) {
   const a = useT().acesso
-  const legivel = corLegivelComTextoBranco(valor)
+  const legivel = corDestaqueAceitavel(valor)
   return (
     <fieldset>
       <legend className="mb-1.5 block text-sm font-medium text-slate-700">{a.corDestaque}</legend>
@@ -20,7 +20,7 @@ export function SeletorCor({ valor, onChange }: { valor: string; onChange: (cor:
             className="flex size-9 items-center justify-center rounded-full ring-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
             style={{ backgroundColor: cor }}
           >
-            {valor.toLowerCase() === cor && <Check className="size-4 text-white" aria-hidden />}
+            {valor.toLowerCase() === cor && <Check className="size-4" style={{ color: paletaDaMarca(cor).tinta }} aria-hidden />}
           </button>
         ))}
         <label className="ml-1 flex items-center gap-2 text-sm text-slate-600">

@@ -35,7 +35,7 @@ export function ListaPacientes() {
         titulo={t.comum.nav.pacientes}
         descricao={carregando ? undefined : p.ativos(pacientes.length - arquivados)}
         acoes={
-          <Link to="/pacientes/novo" className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-strong">
+          <Link to="/pacientes/novo" className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-on-brand hover:bg-brand-hover">
             <Plus className="size-4" aria-hidden />
             {p.novoPaciente}
           </Link>
@@ -70,7 +70,7 @@ export function ListaPacientes() {
           <UserRound className="mx-auto size-8 text-slate-300" aria-hidden />
           <p className="mt-3 text-sm text-slate-600">{pacientes.length === 0 ? p.nenhumCadastrado : p.nenhumEncontrado}</p>
           {pacientes.length === 0 && (
-            <Link to="/pacientes/novo" className="mt-4 inline-block text-sm font-medium text-brand hover:underline">{p.cadastrarPrimeiro}</Link>
+            <Link to="/pacientes/novo" className="mt-4 inline-block text-sm font-medium text-brand-texto hover:underline">{p.cadastrarPrimeiro}</Link>
           )}
         </Cartao>
       ) : (

@@ -107,7 +107,7 @@ export function Agenda() {
               type="button"
               aria-pressed={visao === v}
               onClick={() => mudar({ visao: v })}
-              className={clsx('rounded-md px-3 py-1.5 text-sm font-medium', visao === v ? 'bg-brand text-white' : 'text-slate-600 hover:bg-slate-100')}
+              className={clsx('rounded-md px-3 py-1.5 text-sm font-medium', visao === v ? 'bg-brand text-on-brand' : 'text-slate-600 hover:bg-slate-100')}
             >
               {a.visoes[v]}
             </button>

@@ -1,11 +1,11 @@
 {
-  "name": "Fisio Sistema",
-  "short_name": "Fisio",
+  "name": "Actis System",
+  "short_name": "Actis",
   "lang": "pt-BR",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#0b6b66",
+  "background_color": "#ffffff",
+  "theme_color": "#d4a017",
   "icons": [
     { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]

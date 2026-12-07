@@ -53,7 +53,7 @@ export function VisaoMes({
                     aria-label={t.agenda.abrirDia(String(Number(d.slice(8))))}
                     className={clsx(
                       'flex size-7 items-center justify-center rounded-full text-sm hover:bg-slate-100',
-                      d === dataHoje ? 'bg-brand font-semibold text-white hover:bg-brand-strong' : foraDoMes ? 'text-slate-400' : 'text-slate-700',
+                      d === dataHoje ? 'bg-brand font-semibold text-on-brand hover:bg-brand-hover' : foraDoMes ? 'text-slate-400' : 'text-slate-700',
                     )}
                   >
                     {Number(d.slice(8))}

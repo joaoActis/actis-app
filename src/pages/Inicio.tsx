@@ -44,7 +44,7 @@ export function Inicio() {
         <Cartao>
           <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="font-semibold">{p.sessoesHoje} {!carregando && `(${deHoje.length})`}</h2>
-            <Link to="/agenda?visao=dia" className="inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline">
+            <Link to="/agenda?visao=dia" className="inline-flex items-center gap-1 text-sm font-medium text-brand-texto hover:underline">
               <CalendarDays className="size-4" aria-hidden /> {t.comum.nav.agenda}
             </Link>
           </div>

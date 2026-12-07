@@ -22,7 +22,7 @@ export function Indicador({ rotulo, valor, detalhe, destaque }: { rotulo: string
   return (
     <Cartao>
       <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{rotulo}</div>
-      <div className={clsx('mt-2 text-2xl font-semibold tabular-nums', destaque && 'text-brand')}>{valor}</div>
+      <div className={clsx('mt-2 text-2xl font-semibold tabular-nums', destaque && 'text-brand-texto')}>{valor}</div>
       {detalhe && <div className="mt-1 text-xs text-slate-500">{detalhe}</div>}
     </Cartao>
   )

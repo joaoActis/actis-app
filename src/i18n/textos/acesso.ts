@@ -39,7 +39,7 @@ export const acesso = textos({
     outraCor: 'Escolher outra cor',
     outra: 'Outra',
     corUso: 'Usada em botões, menus e nos relatórios.',
-    corIlegivel: 'Cor clara demais: o texto branco ficaria ilegível. Escolha um tom mais escuro.',
+    corIlegivel: 'Cor clara demais: some no fundo branco. Escolha um tom mais escuro.',
   },
   en: {
     slogan: 'Practice management for physiotherapists',
@@ -76,7 +76,7 @@ export const acesso = textos({
     outraCor: 'Choose another color',
     outra: 'Other',
     corUso: 'Used on buttons, menus and reports.',
-    corIlegivel: 'Color too light: white text would be unreadable. Choose a darker shade.',
+    corIlegivel: 'Color too light: it disappears on a white background. Choose a darker shade.',
   },
   es: {
     slogan: 'Gestión clínica para fisioterapeutas',
@@ -113,6 +113,6 @@ export const acesso = textos({
     outraCor: 'Elegir otro color',
     outra: 'Otro',
     corUso: 'Se usa en botones, menús e informes.',
-    corIlegivel: 'Color demasiado claro: el texto blanco sería ilegible. Elige un tono más oscuro.',
+    corIlegivel: 'Color demasiado claro: desaparece sobre el fondo blanco. Elige un tono más oscuro.',
   },
 })

@@ -122,7 +122,7 @@ export function SeletorTeste({
               key={c}
               type="button"
               onClick={() => setCategoria(c)}
-              className={clsx('rounded-full border px-3 py-1 text-xs font-medium', categoria === c ? 'border-brand bg-brand text-white' : 'border-slate-300 text-slate-600 hover:bg-slate-50')}
+              className={clsx('rounded-full border px-3 py-1 text-xs font-medium', categoria === c ? 'border-brand bg-brand text-on-brand' : 'border-slate-300 text-slate-600 hover:bg-slate-50')}
             >
               {c === 'todas' ? av.todas : nomeCategoria(c)}
             </button>
@@ -149,7 +149,7 @@ export function SeletorTeste({
                           {x.tipo === 'qualitativo' ? `${av.lados} · ${av.qualitativo}` : `${x.tipo === 'bilateral' ? `${av.lados} · ` : ''}${nomeUnidade(x.unidade)}`}
                         </span>
                       </span>
-                      {ja ? <Check className="size-4" aria-label={av.jaAdicionado} /> : <Plus className="size-4 text-brand" aria-hidden />}
+                      {ja ? <Check className="size-4" aria-label={av.jaAdicionado} /> : <Plus className="size-4 text-brand-texto" aria-hidden />}
                     </button>
                   </li>
                 )
