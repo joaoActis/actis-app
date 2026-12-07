@@ -1,6 +1,6 @@
 // Biblioteca padrão de testes (vinda do sistema anterior). Cada clínica pode
 // acrescentar testes personalizados, guardados no banco.
-import type { CategoriaTeste, DefinicaoTeste, TipoResultado } from './tipos'
+import type { AjusteTeste, CategoriaTeste, DefinicaoTeste, TipoResultado } from './tipos'
 
 type Item = [nome: string, extra?: Partial<DefinicaoTeste>]
 
@@ -83,3 +83,29 @@ export const BIBLIOTECA_PADRAO: DefinicaoTeste[] = [
   ]),
   ...grupo('demais', 'Global — Equilíbrio', 'unico', [['SPPB — Pontuação Total', { unidade: 'pontos' }]]),
 ]
+
+
+/**
+ * Biblioteca da clínica: testes padrão (com a referência/faixa de risco ajustada pela clínica,
+ * quando houver) + testes personalizados. Arquivados só entram com `incluirArquivados`.
+ */
+export function montarBiblioteca(personalizados: DefinicaoTeste[], ajustes: AjusteTeste[], incluirArquivados = false): DefinicaoTeste[] {
+  const porId = new Map(ajustes.map((a) => [a.id, a]))
+  const padrao = BIBLIOTECA_PADRAO.map((t) => {
+    const a = porId.get(t.id)
+    // Um campo presente no ajuste (mesmo vazio) substitui o valor padrão.
+    return a ? { ...t, ...(a.referencia !== undefined && { referencia: a.referencia }), ...(a.faixaRisco !== undefined && { faixaRisco: a.faixaRisco }) } : t
+  })
+  const proprios = personalizados.filter((t) => incluirArquivados || !t.arquivado).map((t) => ({ ...t, personalizado: true, regiao: 'Personalizados' }))
+  return [...padrao, ...proprios]
+}
+
+/**
+ * Referência e faixa de risco a mostrar para um resultado: as atuais da biblioteca, se o teste
+ * ainda existir nela; senão, a cópia guardada na avaliação.
+ */
+export function referenciasDo(r: { testeId: string; referencia?: string; faixaRisco?: string }, biblioteca: DefinicaoTeste[]): { referencia: string; faixaRisco: string } {
+  const def = biblioteca.find((t) => t.id === r.testeId)
+  const fonte = def ?? r
+  return { referencia: fonte.referencia?.trim() ?? '', faixaRisco: fonte.faixaRisco?.trim() ?? '' }
+}

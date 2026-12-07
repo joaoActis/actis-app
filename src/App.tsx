@@ -4,6 +4,7 @@ import { Portao } from './auth/Portao'
 import { IdiomaProvider } from './i18n'
 import { AbaAvaliacoes } from './pages/avaliacoes/AbaAvaliacoes'
 import { FormAvaliacao } from './pages/avaliacoes/FormAvaliacao'
+import { Biblioteca } from './pages/biblioteca/Biblioteca'
 import { Configuracoes } from './pages/Configuracoes'
 import { Financeiro } from './pages/financeiro/Financeiro'
 import { Agenda } from './pages/agenda/Agenda'
@@ -40,6 +41,7 @@ const router = createBrowserRouter([
           { path: 'financeiro', element: <AbaFinanceiroPaciente /> },
         ],
       },
+      { path: '/biblioteca', element: <Biblioteca /> },
       { path: '/financeiro', element: <Financeiro /> },
       { path: '/relatorios', element: <Relatorios /> },
       { path: '/configuracoes', element: <Configuracoes /> },

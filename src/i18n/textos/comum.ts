@@ -3,7 +3,7 @@ import { textos } from '../definir'
 /** Textos usados em várias telas: menu, botões, mensagens gerais, datas e rótulos do domínio. */
 export const comum = textos({
   pt: {
-    nav: { inicio: 'Início', agenda: 'Agenda', pacientes: 'Pacientes', financeiro: 'Financeiro', relatorios: 'Relatórios', ajustes: 'Ajustes', principal: 'Principal' },
+    nav: { inicio: 'Início', agenda: 'Agenda', pacientes: 'Pacientes', biblioteca: 'Biblioteca de testes', financeiro: 'Financeiro', relatorios: 'Relatórios', ajustes: 'Ajustes', principal: 'Principal' },
     acoes: {
       salvar: 'Salvar',
       cancelar: 'Cancelar',
@@ -75,7 +75,7 @@ export const comum = textos({
     fisio: 'Fisio',
   },
   en: {
-    nav: { inicio: 'Home', agenda: 'Schedule', pacientes: 'Patients', financeiro: 'Finances', relatorios: 'Reports', ajustes: 'Settings', principal: 'Main' },
+    nav: { inicio: 'Home', agenda: 'Schedule', pacientes: 'Patients', biblioteca: 'Test library', financeiro: 'Finances', relatorios: 'Reports', ajustes: 'Settings', principal: 'Main' },
     acoes: {
       salvar: 'Save',
       cancelar: 'Cancel',
@@ -146,7 +146,7 @@ export const comum = textos({
     fisio: 'Physio',
   },
   es: {
-    nav: { inicio: 'Inicio', agenda: 'Agenda', pacientes: 'Pacientes', financeiro: 'Finanzas', relatorios: 'Informes', ajustes: 'Ajustes', principal: 'Principal' },
+    nav: { inicio: 'Inicio', agenda: 'Agenda', pacientes: 'Pacientes', biblioteca: 'Biblioteca de pruebas', financeiro: 'Finanzas', relatorios: 'Informes', ajustes: 'Ajustes', principal: 'Principal' },
     acoes: {
       salvar: 'Guardar',
       cancelar: 'Cancelar',

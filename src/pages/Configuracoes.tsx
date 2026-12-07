@@ -1,4 +1,4 @@
-import { FileText, ImagePlus, Lock, LogOut, Trash2 } from 'lucide-react'
+import { FileText, ImagePlus, Library, Lock, LogOut, Trash2 } from 'lucide-react'
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { mensagemDeErro, sair } from '../auth/autenticacao'
@@ -237,6 +237,12 @@ export function Configuracoes() {
               {t.comum.acoes.sair}
             </Botao>
           </Cartao>
+          <Link to="/biblioteca" className="block lg:hidden">
+            <Cartao className="flex items-center gap-3 hover:bg-slate-50">
+              <Library className="size-5 text-slate-500" aria-hidden />
+              <span className="text-sm font-medium">{t.comum.nav.biblioteca}</span>
+            </Cartao>
+          </Link>
           <Link to="/relatorios" className="block lg:hidden">
             <Cartao className="flex items-center gap-3 hover:bg-slate-50">
               <FileText className="size-5 text-slate-500" aria-hidden />

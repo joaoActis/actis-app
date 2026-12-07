@@ -78,9 +78,18 @@ service cloud.firestore {
         && notaOuNulo(d.dorAntes) && notaOuNulo(d.dorDepois) && notaOuNulo(d.pse)
         && d.atualizadoEm == request.time;
     }
+    // Campo de texto que pode faltar (documentos antigos) ou vir nulo.
+    function textoOpcional(d, campo, max) {
+      return !(campo in d) || d[campo] == null || (d[campo] is string && d[campo].size() <= max);
+    }
+
     function avaliacaoValida(d) {
       return d.keys().hasOnly(['data', 'tipo', 'anamnese', 'esporte', 'exameFisico', 'pesoKg', 'alturaCm', 'testes',
+                               'examesComplementares', 'diagnostico', 'sugestoes',
                                'criadoPor', 'criadoEm', 'atualizadoEm'])
+        && (!('examesComplementares' in d) || (d.examesComplementares is list && d.examesComplementares.size() <= 50))
+        && textoOpcional(d, 'diagnostico', 20000)
+        && textoOpcional(d, 'sugestoes', 20000)
         && dataValida(d.data)
         && d.tipo in ['inicial', 'reavaliacao']
         && d.anamnese is map && d.esporte is map
@@ -308,11 +317,25 @@ service cloud.firestore {
       match /testes/{tid} {
         allow read: if membroAtivo(cid);
         allow create, update: if membroAtivo(cid)
-          && request.resource.data.keys().hasOnly(['nome', 'categoria', 'regiao', 'tipo', 'unidade', 'melhor', 'opcoes', 'referencia', 'criadoEm'])
+          && request.resource.data.keys().hasOnly(['nome', 'categoria', 'regiao', 'tipo', 'unidade', 'melhor', 'opcoes', 'referencia', 'faixaRisco',
+                                                   'arquivado', 'criadoEm', 'atualizadoEm'])
           && request.resource.data.nome is string && request.resource.data.nome.size() >= 2 && request.resource.data.nome.size() <= 80
           && request.resource.data.categoria in ['ortopedico', 'flexibilidade', 'funcional', 'demais']
-          && request.resource.data.tipo in ['qualitativo', 'bilateral', 'unico'];
+          && request.resource.data.tipo in ['qualitativo', 'bilateral', 'unico']
+          && textoOpcional(request.resource.data, 'referencia', 300)
+          && textoOpcional(request.resource.data, 'faixaRisco', 300)
+          && (!('arquivado' in request.resource.data) || request.resource.data.arquivado is bool);
         allow delete: if membroAtivo(cid);
+      }
+
+      // Referência e faixa de risco da clínica para os testes padrão do sistema (id = id do teste padrão).
+      match /ajustesTestes/{tid} {
+        allow read: if membroAtivo(cid);
+        allow write: if membroAtivo(cid) && tid.matches('pad-[a-z0-9-]+')
+          && request.resource.data.keys().hasOnly(['referencia', 'faixaRisco', 'atualizadoEm'])
+          && textoOpcional(request.resource.data, 'referencia', 300)
+          && textoOpcional(request.resource.data, 'faixaRisco', 300)
+          && request.resource.data.atualizadoEm == request.time;
       }
     }
   }

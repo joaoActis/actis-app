@@ -20,8 +20,20 @@ export interface DefinicaoTeste {
   melhor?: 'maior' | 'menor'
   /** Para qualitativos: as duas opções de resultado. Padrão: Positivo/Negativo. */
   opcoes?: [string, string]
+  /** Valor de referência (texto livre, opcional). Aparece no relatório quando preenchido. */
   referencia?: string
+  /** Faixa de risco (texto livre, opcional). Aparece no relatório quando preenchida. */
+  faixaRisco?: string
   personalizado?: boolean
+  /** Teste personalizado arquivado: some da escolha de testes, mas o histórico continua. */
+  arquivado?: boolean
+}
+
+/** Ajuste da clínica sobre um teste padrão (id = id do teste padrão). */
+export interface AjusteTeste {
+  id: string
+  referencia?: string
+  faixaRisco?: string
 }
 
 export type Lado = 'D' | 'E'
@@ -35,6 +47,9 @@ export interface ResultadoTeste {
   unidade?: string
   melhor?: 'maior' | 'menor'
   opcoes?: [string, string]
+  /** Cópia da referência/faixa de risco da biblioteca quando o teste foi adicionado. */
+  referencia?: string
+  faixaRisco?: string
   d?: number | null
   e?: number | null
   valor?: number | null
@@ -80,6 +95,16 @@ export interface Avaliacao {
   pesoKg: number | null
   alturaCm: number | null
   testes: ResultadoTeste[]
+  /** Opcional (avaliações antigas não têm). */
+  examesComplementares?: ExameComplementar[]
+  diagnostico?: string
+  sugestoes?: string
+}
+
+export interface ExameComplementar {
+  tipo: string
+  data: string // AAAA-MM-DD ou vazio
+  resultado: string
 }
 
 export type DadosAvaliacao = Omit<Avaliacao, 'id'>

@@ -36,7 +36,18 @@ function ResultadoQualitativo({ lado, valor, opcoes, onChange }: { lado: string;
   )
 }
 
-export function LinhaTeste({ teste, onChange, onRemover }: { teste: ResultadoTeste; onChange: (t: ResultadoTeste) => void; onRemover: () => void }) {
+export function LinhaTeste({
+  teste,
+  referencias,
+  onChange,
+  onRemover,
+}: {
+  teste: ResultadoTeste
+  /** Referência e faixa de risco atuais da biblioteca (vazias = não mostra). */
+  referencias?: { referencia: string; faixaRisco: string }
+  onChange: (t: ResultadoTeste) => void
+  onRemover: () => void
+}) {
   const av = useT().avaliacao
   const alterar = (parcial: Partial<ResultadoTeste>) => onChange({ ...teste, ...parcial })
   const a = teste.tipo === 'bilateral' ? assimetria(teste.d, teste.e, teste.melhor) : null
@@ -46,7 +57,16 @@ export function LinhaTeste({ teste, onChange, onRemover }: { teste: ResultadoTes
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
       <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="font-medium">{nome}</div>
+        <div>
+          <div className="font-medium">{nome}</div>
+          {(referencias?.referencia || referencias?.faixaRisco) && (
+            <div className="mt-0.5 text-xs text-slate-500">
+              {referencias.referencia && <span>{av.refCurta} {referencias.referencia}</span>}
+              {referencias.referencia && referencias.faixaRisco && <span className="mx-1.5 text-slate-300">·</span>}
+              {referencias.faixaRisco && <span>{av.faixaRisco}: {referencias.faixaRisco}</span>}
+            </div>
+          )}
+        </div>
         <button type="button" onClick={onRemover} aria-label={av.remover(nome)} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600">
           <Trash2 className="size-4" />
         </button>

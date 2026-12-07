@@ -1,5 +1,6 @@
 import { addDoc, collection, deleteDoc, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore'
-import type { DadosAvaliacao, DefinicaoTeste } from '../domain/avaliacao/tipos'
+import { examesPreenchidos } from '../domain/avaliacao/modelos'
+import type { DadosAvaliacao } from '../domain/avaliacao/tipos'
 import { t } from '../i18n'
 import { hoje } from '../lib/datas'
 import { db } from '../lib/firebase'
@@ -7,7 +8,6 @@ import { VERSAO_CONSENTIMENTO, type DadosPaciente } from './tipos'
 
 export const caminhoPacientes = (cid: string) => `clinicas/${cid}/pacientes`
 export const caminhoAvaliacoes = (cid: string, pid: string) => `clinicas/${cid}/pacientes/${pid}/avaliacoes`
-export const caminhoTestes = (cid: string) => `clinicas/${cid}/testes`
 
 function limpar(d: DadosPaciente): DadosPaciente {
   return {
@@ -50,7 +50,13 @@ export async function definirPacienteAtivo(cid: string, pid: string, ativo: bool
   await updateDoc(doc(db, caminhoPacientes(cid), pid), { ativo, atualizadoEm: serverTimestamp() })
 }
 
-export async function salvarAvaliacao(cid: string, pid: string, uid: string, dados: DadosAvaliacao, aid?: string): Promise<string> {
+export async function salvarAvaliacao(cid: string, pid: string, uid: string, bruto: DadosAvaliacao, aid?: string): Promise<string> {
+  const dados: DadosAvaliacao = {
+    ...bruto,
+    examesComplementares: examesPreenchidos(bruto.examesComplementares),
+    diagnostico: bruto.diagnostico?.trim() ?? '',
+    sugestoes: bruto.sugestoes?.trim() ?? '',
+  }
   if (aid) {
     await updateDoc(doc(db, caminhoAvaliacoes(cid, pid), aid), { ...dados, atualizadoEm: serverTimestamp() })
     return aid
@@ -62,9 +68,4 @@ export async function salvarAvaliacao(cid: string, pid: string, uid: string, dad
 
 export async function excluirAvaliacao(cid: string, pid: string, aid: string) {
   await deleteDoc(doc(db, caminhoAvaliacoes(cid, pid), aid))
-}
-
-export async function criarTestePersonalizado(cid: string, teste: Omit<DefinicaoTeste, 'id' | 'personalizado'>): Promise<DefinicaoTeste> {
-  const ref = await addDoc(collection(db, caminhoTestes(cid)), { ...teste, nome: teste.nome.trim(), criadoEm: serverTimestamp() })
-  return { ...teste, id: ref.id, personalizado: true }
 }

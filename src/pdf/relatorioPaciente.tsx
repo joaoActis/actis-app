@@ -2,16 +2,19 @@
 import { Circle, Polyline, Rect, Svg, Text, View } from '@react-pdf/renderer'
 import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore'
 import { caminhoPlanejamento, caminhoSessoes } from '../agenda/servicoAgenda'
+import { carregarBiblioteca } from '../biblioteca/servicoBiblioteca'
 import type { Clinica } from '../clinica/tipos'
 import { cargaDaSessao, sessaoRealizada } from '../domain/agenda/calculos'
 import type { Planejamento, SessaoAgenda } from '../domain/agenda/tipos'
 import { assimetria, classificacaoImc, idadeEm, imc, LIMITE_ASSIMETRIA_PCT, serieDoTeste, testesComHistorico, type PontoEvolucao } from '../domain/avaliacao/calculos'
-import type { Avaliacao, ResultadoTeste } from '../domain/avaliacao/tipos'
+import { referenciasDo } from '../domain/avaliacao/biblioteca'
+import { examesPreenchidos } from '../domain/avaliacao/modelos'
+import type { Avaliacao, DefinicaoTeste, ExameComplementar, ResultadoTeste } from '../domain/avaliacao/tipos'
 import { t } from '../i18n'
 import { dataCurta, formatarData, hoje } from '../lib/datas'
 import { db } from '../lib/firebase'
 import type { Paciente } from '../pacientes/tipos'
-import { formatarNumero as num, nomeTeste, nomeUnidade, nomeValor } from '../pages/avaliacoes/rotulos'
+import { CATEGORIAS, formatarNumero as num, nomeCategoria, nomeTeste, nomeUnidade, nomeValor } from '../pages/avaliacoes/rotulos'
 import { Assinatura, baixarPdf, Campos, COR_D, COR_E, estilos, LINHA, limpar, marcaDa, nomeArquivo, Paragrafo, Relatorio, Secao, Tabela, TINTA_2, VERMELHO, type Coluna } from './base'
 
 export interface DadosRelatorioPaciente {
@@ -26,11 +29,19 @@ export interface DadosRelatorioPaciente {
 
 const MAX_SESSOES = 12
 
+/** Agrupa de dois em dois (gráficos lado a lado). */
+function pares<T>(lista: T[]): T[][] {
+  const saida: T[][] = []
+  for (let i = 0; i < lista.length; i += 2) saida.push(lista.slice(i, i + 2))
+  return saida
+}
+
 export async function baixarRelatorioPaciente(d: DadosRelatorioPaciente) {
-  const [marca, sessoesSnap, planSnap] = await Promise.all([
+  const [marca, sessoesSnap, planSnap, biblioteca] = await Promise.all([
     marcaDa(d.clinica),
     getDocs(query(collection(db, caminhoSessoes(d.clinica.id)), where('pacienteId', '==', d.paciente.id))),
     getDoc(doc(db, caminhoPlanejamento(d.clinica.id, d.paciente.id))),
+    carregarBiblioteca(d.clinica.id).catch(() => [] as DefinicaoTeste[]),
   ])
   const sessoes = sessoesSnap.docs.map((s) => ({ id: s.id, ...s.data() }) as SessaoAgenda)
   const planejamento = planSnap.exists() ? (planSnap.data() as Planejamento) : null
@@ -41,7 +52,7 @@ export async function baixarRelatorioPaciente(d: DadosRelatorioPaciente) {
 
   await baixarPdf(
     <Relatorio marca={marca} titulo={p.tituloPaciente} subtitulo={`${limpar(d.paciente.nome)}\n${foco ? `${p.avaliacao}: ${formatarData(foco.data)}` : ''}`} confidencial>
-      <ConteudoPaciente {...d} cor={marca.cor} foco={foco} ordenadas={ordenadas} sessoes={sessoes} planejamento={planejamento} />
+      <ConteudoPaciente {...d} cor={marca.cor} foco={foco} ordenadas={ordenadas} sessoes={sessoes} planejamento={planejamento} biblioteca={biblioteca} />
     </Relatorio>,
     nomeArquivo(p.tituloPaciente, d.paciente.nome, foco?.data ?? ''),
   )
@@ -55,7 +66,8 @@ function ConteudoPaciente({
   ordenadas,
   sessoes,
   planejamento,
-}: DadosRelatorioPaciente & { cor: string; foco?: Avaliacao; ordenadas: Avaliacao[]; sessoes: SessaoAgenda[]; planejamento: Planejamento | null }) {
+  biblioteca,
+}: DadosRelatorioPaciente & { cor: string; foco?: Avaliacao; ordenadas: Avaliacao[]; sessoes: SessaoAgenda[]; planejamento: Planejamento | null; biblioteca: DefinicaoTeste[] }) {
   const tt = t()
   const p = tt.pdf
   const av = tt.avaliacao
@@ -136,10 +148,35 @@ function ConteudoPaciente({
             </Secao>
           )}
 
-          {foco.testes.length > 0 && (
-            <Secao titulo={p.testes} cor={cor}>
-              {anterior && <Text style={[estilos.pequeno, { marginBottom: 4 }]}>{p.testesNota(formatarData(anterior.data))}</Text>}
-              <TabelasTestes testes={foco.testes} anterior={anterior} />
+          {CATEGORIAS.map((cat, n) => {
+            const daCategoria = foco.testes.filter((x) => x.categoria === cat)
+            if (!daCategoria.length) return null
+            const primeira = CATEGORIAS.findIndex((c) => foco.testes.some((x) => x.categoria === c)) === n
+            return (
+              <Secao key={cat} titulo={nomeCategoria(cat)} cor={cor}>
+                {primeira && anterior && <Text style={[estilos.pequeno, { marginBottom: 4 }]}>{p.testesNota(formatarData(anterior.data))}</Text>}
+                <TabelasTestes testes={daCategoria} anterior={anterior} biblioteca={biblioteca} />
+              </Secao>
+            )
+          })}
+
+          {examesPreenchidos(foco.examesComplementares).length > 0 && (
+            <Secao titulo={av.exames} cor={cor}>
+              <Tabela
+                colunas={[
+                  { titulo: av.exame, largura: 3, valor: (x: ExameComplementar) => x.tipo || '—' },
+                  { titulo: p.colData, largura: 1.3, valor: (x) => (x.data ? formatarData(x.data) : '—') },
+                  { titulo: av.resultadoLaudo, largura: 6, valor: (x) => x.resultado || '—' },
+                ]}
+                linhas={examesPreenchidos(foco.examesComplementares)}
+              />
+            </Secao>
+          )}
+
+          {(foco.diagnostico?.trim() || foco.sugestoes?.trim()) && (
+            <Secao titulo={av.diagnosticoTitulo} cor={cor}>
+              {foco.diagnostico?.trim() && <Paragrafo rotulo={av.diagnostico} texto={foco.diagnostico} />}
+              {foco.sugestoes?.trim() && <Paragrafo rotulo={av.sugestoes} texto={foco.sugestoes} />}
             </Secao>
           )}
         </>
@@ -147,15 +184,22 @@ function ConteudoPaciente({
 
       {graficos.length > 0 && (
         <Secao titulo={p.evolucao} cor={cor}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
-            <Legenda />
-            <Text style={[estilos.pequeno, { marginLeft: 10 }]}>{p.evolucaoNota(LIMITE_ASSIMETRIA_PCT)}</Text>
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-            {graficos.map((g) => (
-              <GraficoTeste key={g.teste.testeId} teste={g.teste} serie={g.serie} />
-            ))}
-          </View>
+          {/* Legenda + primeira linha de gráficos num bloco só: o título nunca fica sozinho no fim da página. */}
+          {pares(graficos).map((linha, n) => (
+            <View key={n} wrap={false}>
+              {n === 0 && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+                  <Legenda />
+                  <Text style={[estilos.pequeno, { marginLeft: 10 }]}>{p.evolucaoNota(LIMITE_ASSIMETRIA_PCT)}</Text>
+                </View>
+              )}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                {linha.map((g) => (
+                  <GraficoTeste key={g.teste.testeId} teste={g.teste} serie={g.serie} />
+                ))}
+              </View>
+            </View>
+          ))}
         </Secao>
       )}
 
@@ -197,14 +241,26 @@ function ValorComAnterior({ atual, antes, unidade }: { atual: number | null | un
   )
 }
 
-function TabelasTestes({ testes, anterior }: { testes: ResultadoTeste[]; anterior?: Avaliacao }) {
+/** Nome do teste com valor de referência e faixa de risco embaixo (só os preenchidos). */
+function NomeComReferencia({ nome, refs }: { nome: string; refs: { referencia: string; faixaRisco: string } }) {
+  const av = t().avaliacao
+  return (
+    <View>
+      <Text>{limpar(nome)}</Text>
+      {refs.referencia && <Text style={{ fontSize: 7, color: TINTA_2, marginTop: 1 }}>{limpar(`${av.refCurta} ${refs.referencia}`)}</Text>}
+      {refs.faixaRisco && <Text style={{ fontSize: 7, color: TINTA_2, marginTop: 1 }}>{limpar(`${av.faixaRisco}: ${refs.faixaRisco}`)}</Text>}
+    </View>
+  )
+}
+
+function TabelasTestes({ testes, anterior, biblioteca }: { testes: ResultadoTeste[]; anterior?: Avaliacao; biblioteca: DefinicaoTeste[] }) {
   const p = t().pdf
   const av = t().avaliacao
   const ant = (id: string) => anterior?.testes.find((x) => x.testeId === id)
   const bilaterais = testes.filter((x) => x.tipo === 'bilateral')
   const unicos = testes.filter((x) => x.tipo === 'unico')
   const qualitativos = testes.filter((x) => x.tipo === 'qualitativo')
-  const nomeComUnidade = (x: ResultadoTeste) => `${nomeTeste(x)}${x.unidade ? ` (${limpar(nomeUnidade(x.unidade))})` : ''}`
+  const nomeComUnidade = (x: ResultadoTeste) => <NomeComReferencia nome={`${nomeTeste(x)}${x.unidade ? ` (${limpar(nomeUnidade(x.unidade))})` : ''}`} refs={referenciasDo(x, biblioteca)} />
 
   const colBilateral: Coluna<ResultadoTeste>[] = [
     { titulo: p.colTeste, largura: 4, valor: nomeComUnidade },
@@ -228,7 +284,7 @@ function TabelasTestes({ testes, anterior }: { testes: ResultadoTeste[]; anterio
   ]
   const qual = (r?: string | null, dor?: number | null) => [r ? nomeValor(r) : '—', dor != null ? p.dor(num(dor)) : ''].filter(Boolean).join(' · ')
   const colQualitativo: Coluna<ResultadoTeste>[] = [
-    { titulo: p.colTeste, largura: 4, valor: (x) => nomeTeste(x) },
+    { titulo: p.colTeste, largura: 4, valor: (x) => <NomeComReferencia nome={nomeTeste(x)} refs={referenciasDo(x, biblioteca)} /> },
     { titulo: av.direito, largura: 2.2, valor: (x) => qual(x.resultadoD, x.dorD) },
     { titulo: av.esquerdo, largura: 2.2, valor: (x) => qual(x.resultadoE, x.dorE) },
     { titulo: p.colObs, largura: 2, valor: (x) => x.obs || '' },

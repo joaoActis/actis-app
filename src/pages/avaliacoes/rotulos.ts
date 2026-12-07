@@ -15,4 +15,14 @@ export const nomeUnidade = (u?: string) => (u ? (t().avaliacao.unidades[u] ?? u)
 export const nomeCategoria = (c: CategoriaTeste) => t().avaliacao.categorias[c]
 export const CATEGORIAS: CategoriaTeste[] = ['ortopedico', 'flexibilidade', 'funcional', 'demais']
 
+/** Texto para busca: minúsculas e sem acentos. */
+export const normalizarBusca = (texto: string) => texto.toLocaleLowerCase(localeAtual()).normalize('NFD').replace(/[̀-ͯ]/g, '')
+
+/** Resumo do formato do resultado, ex.: "D/E · °" ou "D/E · qualitativo". */
+export function resumoTipo(x: { tipo: string; unidade?: string }): string {
+  const av = t().avaliacao
+  if (x.tipo === 'qualitativo') return `${av.lados} · ${av.qualitativo}`
+  return `${x.tipo === 'bilateral' ? `${av.lados} · ` : ''}${nomeUnidade(x.unidade)}`
+}
+
 export const formatarNumero = (n: number | null | undefined) => (n == null ? '—' : n.toLocaleString(localeAtual(), { maximumFractionDigits: 2 }))

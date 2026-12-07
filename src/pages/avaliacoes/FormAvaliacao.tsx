@@ -1,21 +1,23 @@
 import clsx from 'clsx'
-import { ArrowLeft, Plus } from 'lucide-react'
+import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { mensagemDeErro } from '../../auth/autenticacao'
+import { useBiblioteca } from '../../biblioteca/servicoBiblioteca'
 import { useUsuario } from '../../auth/AuthProvider'
 import { useClinica } from '../../clinica/ClinicaProvider'
 import { Alerta, AreaTexto, Botao, Campo, Carregando, EntradaNumero, Selecao } from '../../components/form'
 import { Cartao } from '../../components/ui'
 import { classificacaoImc, idadeEm, imc } from '../../domain/avaliacao/calculos'
-import { novaAvaliacao, resultadoVazio } from '../../domain/avaliacao/modelos'
-import type { Anamnese, DadosAvaliacao, Esporte } from '../../domain/avaliacao/tipos'
+import { referenciasDo } from '../../domain/avaliacao/biblioteca'
+import { EXAME_VAZIO, novaAvaliacao, resultadoVazio } from '../../domain/avaliacao/modelos'
+import type { Anamnese, DadosAvaliacao, Esporte, ExameComplementar } from '../../domain/avaliacao/tipos'
 import { useT } from '../../i18n'
 import { formatarData, hoje } from '../../lib/datas'
 import { salvarAvaliacao } from '../../pacientes/servicoPacientes'
 import { usePaciente } from '../pacientes/PerfilPaciente'
 import { LinhaTeste } from './LinhaTeste'
-import { CATEGORIAS, formatarNumero, nomeCategoria, nomeValor } from './rotulos'
+import { CATEGORIAS, formatarNumero, nomeValor } from './rotulos'
 import { SeletorTeste } from './SeletorTeste'
 
 // Valores gravados no banco (em português); o texto exibido vem do dicionário.
@@ -23,6 +25,10 @@ const NIVEIS = ['Baixo', 'Médio', 'Alto', 'Muito alto']
 const HABITOS = ['Não', 'Bebida alcoólica', 'Fuma', 'Ambos']
 const ACORDA = ['Não', 'Às vezes', 'Com frequência']
 const STATUS_ESPORTE = ['Ativo', 'Afastado', 'Retornando', 'Sedentário']
+// Etapas: 0 anamnese, 1 esporte, 2 exame físico, 3–6 testes (uma por categoria), 7 exames, 8 diagnóstico.
+const PRIMEIRA_ETAPA_TESTES = 3
+const ETAPA_EXAMES = 7
+const ETAPA_DIAGNOSTICO = 8
 const opcoes = (lista: string[]) => [{ valor: '', rotulo: '' }, ...lista.map((v) => ({ valor: v, rotulo: nomeValor(v) }))]
 
 function Formulario({ inicial, avaliacaoId }: { inicial: DadosAvaliacao; avaliacaoId?: string }) {
@@ -43,6 +49,17 @@ function Formulario({ inicial, avaliacaoId }: { inicial: DadosAvaliacao; avaliac
   const valorImc = imc(dados.pesoKg, dados.alturaCm)
   const adicionados = useMemo(() => new Set(dados.testes.map((x) => x.testeId)), [dados.testes])
   const ultimaEtapa = av.etapas.length - 1
+  const { testes: biblioteca } = useBiblioteca(clinica.id)
+  const categoriaEtapa = etapa >= PRIMEIRA_ETAPA_TESTES && etapa < ETAPA_EXAMES ? CATEGORIAS[etapa - PRIMEIRA_ETAPA_TESTES] : null
+  const testesDaEtapa = dados.testes.map((x, i) => ({ x, i })).filter(({ x }) => x.categoria === categoriaEtapa)
+  const exames = dados.examesComplementares ?? []
+  const exame = (i: number, parcial: Partial<ExameComplementar>) =>
+    setDados((d) => ({ ...d, examesComplementares: (d.examesComplementares ?? []).map((x, j) => (j === i ? { ...x, ...parcial } : x)) }))
+  function contagemEtapa(i: number): number {
+    if (i >= PRIMEIRA_ETAPA_TESTES && i < ETAPA_EXAMES) return dados.testes.filter((x) => x.categoria === CATEGORIAS[i - PRIMEIRA_ETAPA_TESTES]).length
+    if (i === ETAPA_EXAMES) return exames.length
+    return 0
+  }
 
   async function salvar(ev?: FormEvent) {
     ev?.preventDefault()
@@ -84,7 +101,7 @@ function Formulario({ inicial, avaliacaoId }: { inicial: DadosAvaliacao; avaliac
                 className={clsx('rounded-md px-3 py-1.5 text-sm font-medium', etapa === i ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900')}
               >
                 {i + 1}. {nome}
-                {i === ultimaEtapa && dados.testes.length > 0 && <span className="ml-1.5 text-xs text-slate-500">({dados.testes.length})</span>}
+                {contagemEtapa(i) > 0 && <span className="ml-1.5 text-xs text-slate-500">({contagemEtapa(i)})</span>}
               </button>
             ))}
           </div>
@@ -155,32 +172,60 @@ function Formulario({ inicial, avaliacaoId }: { inicial: DadosAvaliacao; avaliac
           </div>
         )}
 
-        {etapa === 3 && (
-          <div className="space-y-6">
-            {dados.testes.length === 0 && <Cartao className="text-sm text-slate-500">{av.nenhumTeste}</Cartao>}
-            {CATEGORIAS.map((cat) => {
-              const daCategoria = dados.testes.map((x, i) => ({ x, i })).filter(({ x }) => x.categoria === cat)
-              if (!daCategoria.length) return null
-              return (
-                <section key={cat}>
-                  <h2 className="mb-2 text-sm font-semibold text-slate-700">{nomeCategoria(cat)}</h2>
-                  <div className="space-y-3">
-                    {daCategoria.map(({ x, i }) => (
-                      <LinhaTeste
-                        key={x.testeId}
-                        teste={x}
-                        onChange={(novo) => setDados((d) => ({ ...d, testes: d.testes.map((y, j) => (j === i ? novo : y)) }))}
-                        onRemover={() => setDados((d) => ({ ...d, testes: d.testes.filter((_, j) => j !== i) }))}
-                      />
-                    ))}
-                  </div>
-                </section>
-              )
-            })}
+        {categoriaEtapa && (
+          <div className="space-y-3">
+            {testesDaEtapa.length === 0 && <Cartao className="text-sm text-slate-500">{av.nenhumTeste}</Cartao>}
+            {testesDaEtapa.map(({ x, i }) => (
+              <LinhaTeste
+                key={x.testeId}
+                teste={x}
+                referencias={referenciasDo(x, biblioteca)}
+                onChange={(novo) => setDados((d) => ({ ...d, testes: d.testes.map((y, j) => (j === i ? novo : y)) }))}
+                onRemover={() => setDados((d) => ({ ...d, testes: d.testes.filter((_, j) => j !== i) }))}
+              />
+            ))}
             <Botao variante="secundario" onClick={() => setSeletorAberto(true)}>
               <Plus className="size-4" aria-hidden /> {av.adicionarTeste}
             </Botao>
           </div>
+        )}
+
+        {etapa === ETAPA_EXAMES && (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-500">{av.examesAjuda}</p>
+            {exames.length === 0 && <Cartao className="text-sm text-slate-500">{av.nenhumExame}</Cartao>}
+            {exames.map((x, i) => (
+              <Cartao key={i} className="space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="grid flex-1 gap-4 sm:grid-cols-[1fr_11rem]">
+                    <Campo rotulo={av.exame} value={x.tipo} placeholder={av.exameTipoPh} maxLength={200} onChange={(e) => exame(i, { tipo: e.target.value })} />
+                    <Campo rotulo={av.dataExame} type="date" value={x.data} max={hoje()} onChange={(e) => exame(i, { data: e.target.value })} />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDados((d) => ({ ...d, examesComplementares: (d.examesComplementares ?? []).filter((_, j) => j !== i) }))}
+                    aria-label={av.removerExame}
+                    title={av.removerExame}
+                    className="mt-7 rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-red-600"
+                  >
+                    <Trash2 className="size-4" />
+                  </button>
+                </div>
+                <AreaTexto rotulo={av.resultadoLaudo} rows={4} maxLength={5000} value={x.resultado} onChange={(e) => exame(i, { resultado: e.target.value })} />
+              </Cartao>
+            ))}
+            <Botao variante="secundario" onClick={() => setDados((d) => ({ ...d, examesComplementares: [...(d.examesComplementares ?? []), { ...EXAME_VAZIO }] }))}>
+              <Plus className="size-4" aria-hidden /> {av.adicionarExame}
+            </Botao>
+          </div>
+        )}
+
+        {etapa === ETAPA_DIAGNOSTICO && (
+          <Cartao className="space-y-4">
+            <p className="text-sm text-slate-500">{av.diagnosticoAjuda}</p>
+            <AreaTexto rotulo={av.diagnostico} rows={5} maxLength={20000} value={dados.diagnostico ?? ''} onChange={(e) => setDados({ ...dados, diagnostico: e.target.value })} />
+            <AreaTexto rotulo={av.sugestoes} rows={5} maxLength={20000} value={dados.sugestoes ?? ''} onChange={(e) => setDados({ ...dados, sugestoes: e.target.value })} />
+          </Cartao>
         )}
 
         <div className="sticky bottom-2 z-[5] mt-8 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur lg:bottom-4">
@@ -192,7 +237,8 @@ function Formulario({ inicial, avaliacaoId }: { inicial: DadosAvaliacao; avaliac
       </form>
 
       <SeletorTeste
-        aberto={seletorAberto}
+        aberto={seletorAberto && !!categoriaEtapa}
+        categoria={categoriaEtapa ?? 'ortopedico'}
         onFechar={() => setSeletorAberto(false)}
         jaAdicionados={adicionados}
         onEscolher={(def) => {
