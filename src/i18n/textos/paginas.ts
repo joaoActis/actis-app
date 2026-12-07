@@ -55,8 +55,6 @@ export const paginas = textos({
       fechadoEm: (data: string) => `Fechado em ${data}`,
       fechado: 'Fechado',
       automatico: ' · automático',
-      fase5: 'Fase 5',
-      fase5Itens: ['Relatório financeiro mensal em PDF', 'Relatório de avaliação e evolução em PDF (com a logo da clínica no plano Personalizado)'],
     },
   },
   en: {
@@ -112,8 +110,6 @@ export const paginas = textos({
       fechadoEm: (data: string) => `Closed on ${data}`,
       fechado: 'Closed',
       automatico: ' · automatic',
-      fase5: 'Phase 5',
-      fase5Itens: ['Monthly financial report in PDF', "Assessment and progress report in PDF (with the clinic's logo on the Custom plan)"],
     },
   },
   es: {
@@ -169,8 +165,6 @@ export const paginas = textos({
       fechadoEm: (data: string) => `Cerrado el ${data}`,
       fechado: 'Cerrado',
       automatico: ' · automático',
-      fase5: 'Fase 5',
-      fase5Itens: ['Informe financiero mensual en PDF', 'Informe de evaluación y evolución en PDF (con el logo de la clínica en el plan Personalizado)'],
     },
   },
 })

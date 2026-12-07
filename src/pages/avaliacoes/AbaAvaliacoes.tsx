@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { mensagemDeErro } from '../../auth/autenticacao'
 import { useClinica } from '../../clinica/ClinicaProvider'
 import { Alerta, Botao, Carregando, Modal } from '../../components/form'
+import { BotaoPdf } from '../../components/BotaoPdf'
 import { Cartao } from '../../components/ui'
 import { serieDoTeste, testesComHistorico } from '../../domain/avaliacao/calculos'
 import type { Avaliacao } from '../../domain/avaliacao/tipos'
@@ -58,13 +59,18 @@ function Evolucao({ avaliacoes }: { avaliacoes: Avaliacao[] }) {
 }
 
 export function AbaAvaliacoes() {
-  const { clinica } = useClinica()
+  const { clinica, membro } = useClinica()
   const { paciente, avaliacoes, carregandoAvaliacoes } = usePaciente()
   const t = useT()
   const av = t.avaliacao
   const [excluindo, setExcluindo] = useState<Avaliacao | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
+
+  const pdf = (avaliacaoId?: string) => async () => {
+    const { baixarRelatorioPaciente } = await import('../../pdf/relatorioPaciente')
+    await baixarRelatorioPaciente({ clinica, paciente, avaliacoes, avaliacaoId, responsavel: membro.nome })
+  }
 
   if (carregandoAvaliacoes) return <Carregando />
 
@@ -100,7 +106,10 @@ export function AbaAvaliacoes() {
       </Cartao>
 
       <Cartao className="p-0">
-        <h2 className="px-5 pt-5 font-semibold">{av.historico}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
+          <h2 className="font-semibold">{av.historico}</h2>
+          <BotaoPdf gerar={pdf()} rotulo={t.pdf.relatorioPdf} />
+        </div>
         <ul className="mt-3 divide-y divide-slate-100">
           {avaliacoes.map((a) => (
             <li key={a.id} className="flex items-center gap-2 px-5 py-3">
@@ -114,6 +123,7 @@ export function AbaAvaliacoes() {
                 </span>
                 <ChevronRight className="size-4 text-slate-400" aria-hidden />
               </Link>
+              <BotaoPdf icone gerar={pdf(a.id)} rotulo={t.pdf.pdfDaAvaliacao(formatarData(a.data))} />
               <button onClick={() => setExcluindo(a)} aria-label={av.excluirDe(formatarData(a.data))} className="rounded-md p-2 text-slate-400 hover:bg-slate-100 hover:text-red-600">
                 <Trash2 className="size-4" />
               </button>

@@ -5,6 +5,7 @@ import { useUsuario } from '../../auth/AuthProvider'
 import { useSessoesPeriodo } from '../../agenda/hooks'
 import { useClinica } from '../../clinica/ClinicaProvider'
 import type { Membro } from '../../clinica/tipos'
+import { BotaoPdf } from '../../components/BotaoPdf'
 import { Alerta, Botao, Campo, Carregando, EntradaDinheiro, Modal, Selecao } from '../../components/form'
 import { Cartao, Indicador, TituloPagina } from '../../components/ui'
 import { adicionarMeses } from '../../domain/agenda/datas'
@@ -134,6 +135,22 @@ function FinanceiroDono() {
         </div>
         <h2 className="text-lg font-semibold first-letter:uppercase" aria-live="polite">{formatarMesAno(mes)}</h2>
         {mes !== hoje().slice(0, 7) && <Botao variante="texto" onClick={() => irPara(hoje().slice(0, 7))}>{f.mesAtual}</Botao>}
+        {!carregando && (
+          <BotaoPdf
+            className="ml-auto"
+            gerar={async () => {
+              const { baixarRelatorioFinanceiro } = await import('../../pdf/relatorioFinanceiro')
+              await baixarRelatorioFinanceiro({
+                clinica,
+                rel,
+                nomeFisio,
+                fechado,
+                fechadoEm: fechamento?.fechadoEm ? fechamento.fechadoEm.toDate().toLocaleDateString(localeAtual()) : null,
+                detalhes: { fixas, variaveis: despesas, pacotes: vendidosMes, pagamentos: recebidosMes },
+              })
+            }}
+          />
+        )}
       </div>
 
       {fechado ? (

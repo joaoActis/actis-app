@@ -1,8 +1,10 @@
 import { ChevronRight, Lock } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useClinica } from '../clinica/ClinicaProvider'
+import type { Membro } from '../clinica/tipos'
+import { BotaoPdf } from '../components/BotaoPdf'
 import { Alerta, Carregando } from '../components/form'
-import { Cartao, EmConstrucao, TituloPagina } from '../components/ui'
+import { Cartao, TituloPagina } from '../components/ui'
 import { formatarReais } from '../domain/financeiro/dinheiro'
 import { caminhoFechamentos, type FechamentoDoc } from '../financeiro/servicoFinanceiro'
 import { localeAtual, useT } from '../i18n'
@@ -15,6 +17,9 @@ export function Relatorios() {
   const r = t.paginas.relatorios
   const dono = membro.papel === 'dono'
   const { dados: fechamentos, carregando } = useColecao<FechamentoDoc>(dono ? caminhoFechamentos(clinica.id) : null, 'mes', 'desc')
+  const { dados: membros } = useColecao<Membro & { id: string }>(dono ? `clinicas/${clinica.id}/membros` : null, 'nome')
+  const nomeFisio = (uid: string) => membros.find((m) => m.id === uid)?.nome ?? t.comum.fisio
+  const dataFechamento = (f: FechamentoDoc) => (f.fechadoEm ? f.fechadoEm.toDate().toLocaleDateString(localeAtual()) : null)
 
   return (
     <>
@@ -55,7 +60,7 @@ export function Relatorios() {
                         <span className="first-letter:uppercase">{formatarMesAno(f.mes)}</span>
                       </Link>
                       <div className="text-xs text-slate-500">
-                        {f.fechadoEm ? r.fechadoEm(f.fechadoEm.toDate().toLocaleDateString(localeAtual())) : r.fechado}
+                        {dataFechamento(f) ? r.fechadoEm(dataFechamento(f)!) : r.fechado}
                         {f.automatico ? r.automatico : ''}
                       </div>
                     </td>
@@ -64,10 +69,20 @@ export function Relatorios() {
                     <td className="px-3 py-3 text-right tabular-nums">{formatarReais(f.resumo.despesasCentavos)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{formatarReais(f.resumo.saldoCaixaCentavos)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{formatarReais(f.resumo.comissoesCentavos)}</td>
-                    <td className="px-3 py-3 text-right">
-                      <Link to={`/financeiro?mes=${f.mes}`} aria-label={r.abrirMes(formatarMesAno(f.mes))} className="inline-flex text-slate-400 hover:text-slate-700">
-                        <ChevronRight className="size-4" />
-                      </Link>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center justify-end">
+                        <BotaoPdf
+                          icone
+                          rotulo={`${t.pdf.baixarPdf} · ${formatarMesAno(f.mes)}`}
+                          gerar={async () => {
+                            const { baixarRelatorioFinanceiro } = await import('../pdf/relatorioFinanceiro')
+                            await baixarRelatorioFinanceiro({ clinica, rel: f.resumo, nomeFisio, fechado: true, fechadoEm: dataFechamento(f) })
+                          }}
+                        />
+                        <Link to={`/financeiro?mes=${f.mes}`} aria-label={r.abrirMes(formatarMesAno(f.mes))} className="inline-flex p-2 text-slate-400 hover:text-slate-700">
+                          <ChevronRight className="size-4" />
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -76,9 +91,6 @@ export function Relatorios() {
           </div>
         </Cartao>
       )}
-      <div className="mt-6">
-        <EmConstrucao fase={r.fase5} itens={r.fase5Itens} />
-      </div>
     </>
   )
 }
