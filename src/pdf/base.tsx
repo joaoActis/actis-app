@@ -226,11 +226,13 @@ export function Tabela<T>({ colunas, linhas, total }: { colunas: Coluna<T>[]; li
   )
 }
 
-export function Assinatura({ nome }: { nome: string }) {
+/** Assinatura: nome, registro profissional (ex.: CREFITO), quando cadastrado, e a função. */
+export function Assinatura({ nome, registro }: { nome: string; registro?: string }) {
   return (
     <View wrap={false} style={{ marginTop: 36, width: 220 }}>
       <View style={{ borderTopWidth: 0.75, borderTopColor: TINTA, paddingTop: 4 }}>
         <Text style={estilos.negrito}>{limpar(nome)}</Text>
+        {registro?.trim() && <Text style={estilos.pequeno}>{limpar(registro.trim())}</Text>}
         <Text style={estilos.pequeno}>{t().pdf.responsavel}</Text>
       </View>
     </View>

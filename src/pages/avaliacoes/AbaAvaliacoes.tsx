@@ -69,7 +69,7 @@ export function AbaAvaliacoes() {
 
   const pdf = (avaliacaoId?: string) => async () => {
     const { baixarRelatorioPaciente } = await import('../../pdf/relatorioPaciente')
-    await baixarRelatorioPaciente({ clinica, paciente, avaliacoes, avaliacaoId, responsavel: membro.nome })
+    await baixarRelatorioPaciente({ clinica, paciente, avaliacoes, avaliacaoId, responsavel: membro.nome, registroResponsavel: membro.registro })
   }
 
   if (carregandoAvaliacoes) return <Carregando />

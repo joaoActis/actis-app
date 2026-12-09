@@ -25,6 +25,8 @@ export interface DadosRelatorioPaciente {
   /** Avaliação em foco; padrão: a mais recente. */
   avaliacaoId?: string
   responsavel: string
+  /** Registro profissional de quem gerou o relatório (ex.: CREFITO). */
+  registroResponsavel?: string
 }
 
 const MAX_SESSOES = 12
@@ -61,6 +63,7 @@ export async function baixarRelatorioPaciente(d: DadosRelatorioPaciente) {
 function ConteudoPaciente({
   paciente,
   responsavel,
+  registroResponsavel,
   cor,
   foco,
   ordenadas,
@@ -227,7 +230,7 @@ function ConteudoPaciente({
         </Secao>
       )}
 
-      <Assinatura nome={responsavel} />
+      <Assinatura nome={responsavel} registro={registroResponsavel} />
     </>
   )
 }
