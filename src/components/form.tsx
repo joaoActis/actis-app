@@ -15,7 +15,7 @@ import {
 import { t } from '../i18n'
 import { separadorDecimal } from '../i18n/idioma'
 
-const estiloEntrada =
+export const estiloEntrada =
   'block w-full rounded-lg border bg-white px-3 py-2.5 text-base sm:text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20'
 
 export function AreaTexto({ rotulo, className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { rotulo: string }) {

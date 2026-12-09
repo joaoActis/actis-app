@@ -17,6 +17,7 @@ import { formatarReais } from '../../domain/financeiro/dinheiro'
 import { localeAtual, useT } from '../../i18n'
 import { formatarData } from '../../lib/datas'
 import { useDocumento } from '../../lib/useFirestore'
+import { BotaoPdf } from '../../components/BotaoPdf'
 import { ModalPrescricao } from './ModalPrescricao'
 import { ResumoPrescricao } from './ResumoPrescricao'
 
@@ -202,9 +203,18 @@ function EditorSessao({ sessao }: { sessao: SessaoAgenda }) {
           <Cartao>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-semibold">{a.prescricao}</h2>
+              <div className="flex flex-wrap items-center gap-2">
+              <BotaoPdf
+                rotulo={t.pdf.exportarPdf}
+                gerar={async () => {
+                  const { baixarPdfSessao } = await import('../../pdf/relatorioSessoes')
+                  await baixarPdfSessao({ clinica, pacienteNome: sessao.pacienteNome, sessao, responsavel: { nome: membro.nome, registro: membro.registro } })
+                }}
+              />
               <Botao variante={temPrescricao(sessao) ? 'secundario' : 'primario'} onClick={() => setPrescrevendo(true)}>
                 <ClipboardList className="size-4" aria-hidden /> {temPrescricao(sessao) ? a.editarPrescricao : a.registrarPrescricao}
               </Botao>
+              </div>
             </div>
             <ResumoPrescricao sessao={sessao} />
           </Cartao>

@@ -42,7 +42,7 @@ export const pacientes = textos({
     /** Chave = valor gravado no banco. */
     dominancias: { 'Destro(a)': 'Destro(a)', 'Canhoto(a)': 'Canhoto(a)', 'Ambidestro(a)': 'Ambidestro(a)' } as Record<string, string>,
     // Perfil
-    abas: { resumo: 'Resumo', avaliacoes: 'Avaliações', planejamento: 'Planejamento', evolucoes: 'Evoluções e prescrição', dorCarga: 'Dor e carga', financeiro: 'Financeiro' },
+    abas: { resumo: 'Resumo', avaliacoes: 'Avaliações', planejamento: 'Planejamento', evolucoes: 'Evoluções e prescrição', dor: 'Dor', carga: 'Carga', financeiro: 'Financeiro' },
     secoes: 'Seções do paciente',
     arquivado: 'Arquivado',
     novaReavaliacao: 'Nova reavaliação',
@@ -147,7 +147,7 @@ export const pacientes = textos({
     editarPaciente: 'Edit patient',
     sexos: { F: 'Female', M: 'Male', O: 'Other' },
     dominancias: { 'Destro(a)': 'Right-handed', 'Canhoto(a)': 'Left-handed', 'Ambidestro(a)': 'Ambidextrous' },
-    abas: { resumo: 'Summary', avaliacoes: 'Assessments', planejamento: 'Plan', evolucoes: 'Progress and prescription', dorCarga: 'Pain and load', financeiro: 'Finances' },
+    abas: { resumo: 'Summary', avaliacoes: 'Assessments', planejamento: 'Plan', evolucoes: 'Progress and prescription', dor: 'Pain', carga: 'Load', financeiro: 'Finances' },
     secoes: 'Patient sections',
     arquivado: 'Archived',
     novaReavaliacao: 'New reassessment',
@@ -249,7 +249,7 @@ export const pacientes = textos({
     editarPaciente: 'Editar paciente',
     sexos: { F: 'Femenino', M: 'Masculino', O: 'Otro' },
     dominancias: { 'Destro(a)': 'Diestro(a)', 'Canhoto(a)': 'Zurdo(a)', 'Ambidestro(a)': 'Ambidiestro(a)' },
-    abas: { resumo: 'Resumen', avaliacoes: 'Evaluaciones', planejamento: 'Planificación', evolucoes: 'Evoluciones y prescripción', dorCarga: 'Dolor y carga', financeiro: 'Finanzas' },
+    abas: { resumo: 'Resumen', avaliacoes: 'Evaluaciones', planejamento: 'Planificación', evolucoes: 'Evoluciones y prescripción', dor: 'Dolor', carga: 'Carga', financeiro: 'Finanzas' },
     secoes: 'Secciones del paciente',
     arquivado: 'Archivado',
     novaReavaliacao: 'Nueva reevaluación',

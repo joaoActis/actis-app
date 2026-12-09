@@ -31,7 +31,8 @@ const ABAS: { para: string; chave: keyof Dicionario['pacientes']['abas'] }[] = [
   { para: 'avaliacoes', chave: 'avaliacoes' },
   { para: 'planejamento', chave: 'planejamento' },
   { para: 'evolucoes', chave: 'evolucoes' },
-  { para: 'dor-carga', chave: 'dorCarga' },
+  { para: 'dor', chave: 'dor' },
+  { para: 'carga', chave: 'carga' },
   { para: 'financeiro', chave: 'financeiro' },
 ]
 

@@ -1,4 +1,4 @@
-import { createBrowserRouter, RouterProvider } from 'react-router-dom'
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthProvider'
 import { Portao } from './auth/Portao'
 import { IdiomaProvider } from './i18n'
@@ -12,7 +12,8 @@ import { Agenda } from './pages/agenda/Agenda'
 import { PaginaSessao } from './pages/agenda/PaginaSessao'
 import { Inicio } from './pages/Inicio'
 import { Relatorios } from './pages/Paginas'
-import { AbaDorCarga, AbaEvolucoes, AbaPlanejamento } from './pages/pacientes/AbasSessoes'
+import { AbaEvolucoes, AbaPlanejamento } from './pages/pacientes/AbasSessoes'
+import { AbaCarga, AbaDor } from './pages/pacientes/AbasMonitoramento'
 import { FormPaciente } from './pages/pacientes/FormPaciente'
 import { ListaPacientes } from './pages/pacientes/ListaPacientes'
 import { AbaFinanceiroPaciente } from './pages/pacientes/AbaFinanceiro'
@@ -38,7 +39,9 @@ const router = createBrowserRouter([
           { path: 'avaliacoes/:avaliacaoId', element: <FormAvaliacao /> },
           { path: 'planejamento', element: <AbaPlanejamento /> },
           { path: 'evolucoes', element: <AbaEvolucoes /> },
-          { path: 'dor-carga', element: <AbaDorCarga /> },
+          { path: 'dor', element: <AbaDor /> },
+          { path: 'carga', element: <AbaCarga /> },
+          { path: 'dor-carga', element: <Navigate to="../dor" replace /> },
           { path: 'financeiro', element: <AbaFinanceiroPaciente /> },
         ],
       },

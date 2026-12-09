@@ -237,6 +237,17 @@ describe('pacientes e avaliações', () => {
     await assertFails(deleteDoc(doc(ana, caminho)))
     await assertFails(setDoc(doc(ana, caminho, 'avaliacoes', 'a2'), dadosAvaliacao('ana', { data: 'ontem' })))
   })
+  it('registros avulsos de dor: membro grava e corrige; outra clínica não lê; valor fora de 0–10 é recusado', async () => {
+    const ana = fs(env.authenticatedContext('ana'))
+    const reg = (extra: Record<string, unknown> = {}) => ({ valor: 4.5, data: '2026-03-01', local: 'joelhoD', obs: '', criadoPor: 'ana', criadoEm: serverTimestamp(), ...extra })
+    await assertSucceeds(setDoc(doc(ana, caminho, 'registrosDor', 'r1'), reg()))
+    await assertSucceeds(updateDoc(doc(ana, caminho, 'registrosDor', 'r1'), { valor: 3 }))
+    await assertFails(setDoc(doc(ana, caminho, 'registrosDor', 'r2'), reg({ valor: 11 })))
+    await assertFails(setDoc(doc(ana, caminho, 'registrosDor', 'r3'), reg({ data: '01/03/2026' })))
+    await assertFails(setDoc(doc(ana, caminho, 'registrosDor', 'r4'), reg({ criadoPor: 'outro' })))
+    await assertFails(getDoc(doc(fs(env.authenticatedContext('bruno')), caminho, 'registrosDor', 'r1')))
+    await assertSucceeds(deleteDoc(doc(ana, caminho, 'registrosDor', 'r1')))
+  })
 })
 
 function dadosSessao(uid: string, extra: Record<string, unknown> = {}) {

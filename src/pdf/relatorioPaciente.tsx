@@ -1,18 +1,13 @@
 // Relatório de avaliação e evolução do paciente (PDF).
 import { Circle, Polyline, Rect, Svg, Text, View } from '@react-pdf/renderer'
-import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore'
-import { caminhoPlanejamento, caminhoSessoes } from '../agenda/servicoAgenda'
 import { carregarBiblioteca } from '../biblioteca/servicoBiblioteca'
 import type { Clinica } from '../clinica/tipos'
-import { cargaDaSessao, sessaoRealizada } from '../domain/agenda/calculos'
-import type { Planejamento, SessaoAgenda } from '../domain/agenda/tipos'
 import { classificacaoImc, diferencaDoTeste, ehComparativo, foraDaFaixa, idadeEm, imc, LIMITE_ASSIMETRIA_PCT, serieDoTeste, testesComHistorico, type PontoEvolucao } from '../domain/avaliacao/calculos'
 import { referenciasDo } from '../domain/avaliacao/biblioteca'
 import { examesPreenchidos } from '../domain/avaliacao/modelos'
 import type { Avaliacao, DefinicaoTeste, ExameComplementar, ResultadoTeste } from '../domain/avaliacao/tipos'
 import { t } from '../i18n'
 import { dataCurta, formatarData, hoje } from '../lib/datas'
-import { db } from '../lib/firebase'
 import type { Paciente } from '../pacientes/tipos'
 import { CATEGORIAS, corEscala, formatarNumero as num, nomeCategoria, nomeTeste, nomeUnidade, nomeValor, rotulosDosValores } from '../pages/avaliacoes/rotulos'
 import { Assinatura, baixarPdf, Campos, COR_D, COR_E, estilos, VERDE, LINHA, limpar, marcaDa, nomeArquivo, Paragrafo, Relatorio, Secao, Tabela, TINTA_2, VERMELHO, type Coluna } from './base'
@@ -29,7 +24,6 @@ export interface DadosRelatorioPaciente {
   registroResponsavel?: string
 }
 
-const MAX_SESSOES = 12
 
 /** Agrupa de dois em dois (gráficos lado a lado). */
 function pares<T>(lista: T[]): T[][] {
@@ -39,14 +33,8 @@ function pares<T>(lista: T[]): T[][] {
 }
 
 export async function baixarRelatorioPaciente(d: DadosRelatorioPaciente) {
-  const [marca, sessoesSnap, planSnap, biblioteca] = await Promise.all([
-    marcaDa(d.clinica),
-    getDocs(query(collection(db, caminhoSessoes(d.clinica.id)), where('pacienteId', '==', d.paciente.id))),
-    getDoc(doc(db, caminhoPlanejamento(d.clinica.id, d.paciente.id))),
-    carregarBiblioteca(d.clinica.id).catch(() => [] as DefinicaoTeste[]),
-  ])
-  const sessoes = sessoesSnap.docs.map((s) => ({ id: s.id, ...s.data() }) as SessaoAgenda)
-  const planejamento = planSnap.exists() ? (planSnap.data() as Planejamento) : null
+  // Só a avaliação: sessões, dor e planejamento têm relatórios próprios.
+  const [marca, biblioteca] = await Promise.all([marcaDa(d.clinica), carregarBiblioteca(d.clinica.id).catch(() => [] as DefinicaoTeste[])])
 
   const ordenadas = [...d.avaliacoes].sort((a, b) => a.data.localeCompare(b.data))
   const foco = ordenadas.find((a) => a.id === d.avaliacaoId) ?? ordenadas[ordenadas.length - 1]
@@ -54,7 +42,7 @@ export async function baixarRelatorioPaciente(d: DadosRelatorioPaciente) {
 
   await baixarPdf(
     <Relatorio marca={marca} titulo={p.tituloPaciente} subtitulo={`${limpar(d.paciente.nome)}\n${foco ? `${p.avaliacao}: ${formatarData(foco.data)}` : ''}`} confidencial>
-      <ConteudoPaciente {...d} cor={marca.cor} foco={foco} ordenadas={ordenadas} sessoes={sessoes} planejamento={planejamento} biblioteca={biblioteca} />
+      <ConteudoPaciente {...d} cor={marca.cor} foco={foco} ordenadas={ordenadas} biblioteca={biblioteca} />
     </Relatorio>,
     nomeArquivo(p.tituloPaciente, d.paciente.nome, foco?.data ?? ''),
   )
@@ -67,10 +55,8 @@ function ConteudoPaciente({
   cor,
   foco,
   ordenadas,
-  sessoes,
-  planejamento,
   biblioteca,
-}: DadosRelatorioPaciente & { cor: string; foco?: Avaliacao; ordenadas: Avaliacao[]; sessoes: SessaoAgenda[]; planejamento: Planejamento | null; biblioteca: DefinicaoTeste[] }) {
+}: DadosRelatorioPaciente & { cor: string; foco?: Avaliacao; ordenadas: Avaliacao[]; biblioteca: DefinicaoTeste[] }) {
   const tt = t()
   const p = tt.pdf
   const av = tt.avaliacao
@@ -203,30 +189,6 @@ function ConteudoPaciente({
               </View>
             </View>
           ))}
-        </Secao>
-      )}
-
-      <SessoesDor sessoes={sessoes} cor={cor} />
-
-      {planejamento && (planejamento.metaCurto || planejamento.metaMedio || planejamento.metaLongo || planejamento.fases?.length > 0) && (
-        <Secao titulo={p.planejamento} cor={cor}>
-          {planejamento.metaCurto?.trim() && <Paragrafo rotulo={pa.curto} texto={planejamento.metaCurto} />}
-          {planejamento.metaMedio?.trim() && <Paragrafo rotulo={pa.medio} texto={planejamento.metaMedio} />}
-          {planejamento.metaLongo?.trim() && <Paragrafo rotulo={pa.longo} texto={planejamento.metaLongo} />}
-          {planejamento.fases?.length > 0 && (
-            <View style={{ marginTop: 4 }}>
-              <Text style={[estilos.rotulo, { marginBottom: 2 }]}>{p.fases}</Text>
-              <Tabela
-                colunas={[
-                  { titulo: '#', largura: 0.4, valor: (x: { i: number }) => String(x.i + 1) },
-                  { titulo: pa.fase(0).replace(/\s*0$/, ''), largura: 3, valor: (x) => planejamento.fases[x.i].nome },
-                  { titulo: `${pa.inicio} / ${pa.fim}`, largura: 2.2, valor: (x) => pa.intervalo(formatarData(planejamento.fases[x.i].inicio), formatarData(planejamento.fases[x.i].fim)) },
-                  { titulo: pa.objetivos, largura: 5, valor: (x) => planejamento.fases[x.i].objetivos || '—' },
-                ]}
-                linhas={planejamento.fases.map((_, i) => ({ i }))}
-              />
-            </View>
-          )}
         </Secao>
       )}
 
@@ -451,28 +413,3 @@ function GraficoTeste({ teste, serie }: { teste: ResultadoTeste; serie: PontoEvo
   )
 }
 
-function SessoesDor({ sessoes, cor }: { sessoes: SessaoAgenda[]; cor: string }) {
-  const p = t().pdf
-  const realizadas = sessoes.filter(sessaoRealizada).sort((a, b) => b.inicio.localeCompare(a.inicio))
-  if (!realizadas.length) return null
-  const ultimas = realizadas.slice(0, MAX_SESSOES)
-  const n = (v: number | null | undefined) => (v == null ? '—' : num(v))
-  return (
-    <Secao titulo={p.sessoes} cor={cor}>
-      <Text style={{ marginBottom: 4 }}>
-        {p.sessoesResumo(realizadas.length, formatarData(realizadas[realizadas.length - 1].inicio.slice(0, 10)), formatarData(realizadas[0].inicio.slice(0, 10)))}
-        {realizadas.length > MAX_SESSOES ? ` ${p.ultimasSessoes(MAX_SESSOES)}:` : ''}
-      </Text>
-      <Tabela
-        colunas={[
-          { titulo: p.colData, largura: 2, valor: (s: SessaoAgenda) => formatarData(s.inicio.slice(0, 10)) },
-          { titulo: p.colDorAntes, largura: 1.5, direita: true, valor: (s) => n(s.dorAntes) },
-          { titulo: p.colDorDepois, largura: 1.5, direita: true, valor: (s) => n(s.dorDepois) },
-          { titulo: p.colPse, largura: 1, direita: true, valor: (s) => n(s.pse) },
-          { titulo: p.colCarga, largura: 1.5, direita: true, valor: (s) => n(cargaDaSessao(s.pse, s.duracaoMin)) },
-        ]}
-        linhas={ultimas}
-      />
-    </Secao>
-  )
-}

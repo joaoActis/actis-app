@@ -115,3 +115,24 @@ export async function salvarModeloPrescricao(cid: string, uid: string, nome: str
 export async function excluirModeloPrescricao(cid: string, id: string) {
   await deleteDoc(doc(db, caminhoModelosPrescricao(cid), id))
 }
+
+// ——— Registros avulsos de dor ———
+
+export const caminhoRegistrosDor = (cid: string, pid: string) => `clinicas/${cid}/pacientes/${pid}/registrosDor`
+
+export interface DadosRegistroDor {
+  valor: number
+  data: string
+  local: string
+  obs: string
+}
+
+export async function salvarRegistroDor(cid: string, pid: string, uid: string, r: DadosRegistroDor, id?: string) {
+  const dados = { valor: Math.round(r.valor * 10) / 10, data: r.data, local: r.local, obs: r.obs.trim() }
+  if (id) await updateDoc(doc(db, caminhoRegistrosDor(cid, pid), id), dados)
+  else await setDoc(doc(collection(db, caminhoRegistrosDor(cid, pid))), { ...dados, criadoPor: uid, criadoEm: serverTimestamp() })
+}
+
+export async function excluirRegistroDor(cid: string, pid: string, id: string) {
+  await deleteDoc(doc(db, caminhoRegistrosDor(cid, pid), id))
+}

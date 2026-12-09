@@ -8,6 +8,7 @@ import { caminhoPlanejamento, salvarPlanejamento } from '../../agenda/servicoAge
 import { contarExercicios, prescricaoDaSessao } from '../../domain/agenda/prescricao'
 import { ChipStatus } from '../../agenda/status'
 import { useClinica } from '../../clinica/ClinicaProvider'
+import { BotaoPdf } from '../../components/BotaoPdf'
 import { Alerta, AreaTexto, Botao, Campo, Carregando } from '../../components/form'
 import { Cartao } from '../../components/ui'
 import { cargaDaSessao, cargaPorSemana, faseNaData, sessaoRealizada } from '../../domain/agenda/calculos'
@@ -60,11 +61,12 @@ function ItemSessao({ s }: { s: SessaoAgenda }) {
 }
 
 export function AbaEvolucoes() {
-  const { clinica } = useClinica()
+  const { clinica, membro } = useClinica()
   const { paciente } = usePaciente()
   const { dados: sessoes, carregando } = useSessoesPaciente(clinica.id, paciente.id)
   const [pedido, setPedido] = useState<PedidoAgendamento | null>(null)
-  const tp = useT().pacientes
+  const tt = useT()
+  const tp = tt.pacientes
   const agora = `${hoje()}T00:00`
   const proximas = sessoes.filter((s) => s.status === 'agendada' && s.inicio >= agora).reverse()
   const historico = sessoes.filter((s) => !(s.status === 'agendada' && s.inicio >= agora) && s.status !== 'remarcada')
@@ -90,7 +92,18 @@ export function AbaEvolucoes() {
       )}
 
       <section>
-        <h2 className="mb-2 font-semibold">{tp.historico}</h2>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">{tp.historico}</h2>
+          {sessoes.some(sessaoRealizada) && (
+            <BotaoPdf
+              rotulo={tt.pdf.exportarHistorico}
+              gerar={async () => {
+                const { baixarHistoricoSessoes } = await import('../../pdf/relatorioSessoes')
+                await baixarHistoricoSessoes({ clinica, pacienteNome: paciente.nome, sessoes, responsavel: { nome: membro.nome, registro: membro.registro } })
+              }}
+            />
+          )}
+        </div>
         {historico.length ? (
           <ul className="space-y-2">{historico.map((s) => <ItemSessao key={s.id} s={s} />)}</ul>
         ) : (
@@ -162,26 +175,20 @@ function DicaCarga({ active, payload }: TooltipContentProps<number, string>) {
   )
 }
 
-export function AbaDorCarga() {
-  const { clinica } = useClinica()
-  const { paciente } = usePaciente()
-  const { dados: sessoes, carregando } = useSessoesPaciente(clinica.id, paciente.id)
+/** Dor antes/depois de cada sessão realizada (gráfico + tabela). */
+export function CartaoDorSessoes({ sessoes, titulo }: { sessoes: SessaoAgenda[]; titulo?: string }) {
   const tp = useT().pacientes
-  if (carregando) return <Carregando />
-
   const realizadas = sessoes.filter(sessaoRealizada).slice().reverse()
   const dor: PontoDor[] = realizadas
     .filter((s) => s.dorAntes != null || s.dorDepois != null)
     .map((s) => ({ id: s.id, data: s.inicio.slice(0, 10), antes: s.dorAntes, depois: s.dorDepois }))
-  const carga = cargaPorSemana(realizadas)
   const dataPorId = new Map(dor.map((p) => [p.id, p.data]))
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
       <Cartao>
         <figure>
           <figcaption className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="font-medium">{tp.dorPorSessao}</span>
+            <span className="font-medium">{titulo ?? tp.dorPorSessao}</span>
             <span className="flex items-center gap-4 text-xs" style={{ color: TINTA }}>
               <span className="flex items-center gap-1.5"><Marcador forma="circulo" cor={COR_ANTES} /> {tp.antes}</span>
               <span className="flex items-center gap-1.5"><Marcador forma="quadrado" cor={COR_DEPOIS} /> {tp.depois}</span>
@@ -226,7 +233,14 @@ export function AbaDorCarga() {
           )}
         </figure>
       </Cartao>
+  )
+}
 
+/** Carga somada por semana (gráfico de barras + tabela). */
+export function CartaoCargaSemanal({ sessoes }: { sessoes: SessaoAgenda[] }) {
+  const tp = useT().pacientes
+  const carga = cargaPorSemana(sessoes.filter(sessaoRealizada))
+  return (
       <Cartao>
         <figure>
           <figcaption className="mb-1 font-medium">{tp.cargaSemanal}</figcaption>
@@ -267,7 +281,6 @@ export function AbaDorCarga() {
           )}
         </figure>
       </Cartao>
-    </div>
   )
 }
 
@@ -294,10 +307,11 @@ export function AbaPlanejamento() {
 }
 
 function FormPlanejamento({ inicial }: { inicial: Planejamento }) {
-  const { clinica } = useClinica()
+  const { clinica, membro } = useClinica()
   const { paciente } = usePaciente()
   const usuario = useUsuario()
-  const tp = useT().pacientes
+  const tt = useT()
+  const tp = tt.pacientes
   const [p, setP] = useState(inicial)
   const [base, setBase] = useState(inicial)
   const [salvando, setSalvando] = useState(false)
@@ -341,6 +355,15 @@ function FormPlanejamento({ inicial }: { inicial: Planejamento }) {
 
   return (
     <form onSubmit={salvar} className="space-y-6">
+      <div className="flex justify-end">
+        <BotaoPdf
+          rotulo={tt.pdf.exportarPlanejamento}
+          gerar={async () => {
+            const { baixarPlanejamento } = await import('../../pdf/relatorioSessoes')
+            await baixarPlanejamento({ clinica, pacienteNome: paciente.nome, planejamento: p, responsavel: { nome: membro.nome, registro: membro.registro } })
+          }}
+        />
+      </div>
       {faseAtual && (
         <Alerta tipo="info">
           {tp.faseAtual} <strong>{faseAtual.nome}</strong> ({tp.intervalo(formatarData(faseAtual.inicio), formatarData(faseAtual.fim))})
