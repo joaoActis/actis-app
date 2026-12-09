@@ -67,8 +67,3 @@ export async function enviarLogo(clinicaId: string, arquivo: File) {
 export async function removerLogo(clinicaId: string) {
   await updateDoc(doc(db, 'clinicas', clinicaId), { logoUrl: null })
 }
-
-/** Comissão de um membro da equipe (só a dona/o dono altera). */
-export async function definirComissao(clinicaId: string, uid: string, comissaoPct: number) {
-  await updateDoc(doc(db, 'clinicas', clinicaId, 'membros', uid), { comissaoPct })
-}

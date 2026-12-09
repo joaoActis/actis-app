@@ -1,10 +1,10 @@
 import clsx from 'clsx'
 import { Trash2 } from 'lucide-react'
 import { EntradaNumero } from '../../components/form'
-import { assimetria } from '../../domain/avaliacao/calculos'
-import type { ResultadoTeste } from '../../domain/avaliacao/tipos'
+import { diferencaDoTeste, ehComparativo } from '../../domain/avaliacao/calculos'
+import type { EscalaLado, ResultadoTeste } from '../../domain/avaliacao/tipos'
 import { useT } from '../../i18n'
-import { formatarNumero, nomeTeste, nomeUnidade, nomeValor } from './rotulos'
+import { corEscala, formatarNumero, nomeTeste, nomeUnidade, nomeValor, rotulosDosValores } from './rotulos'
 
 function ResultadoQualitativo({ lado, valor, opcoes, onChange }: { lado: string; valor: string | null | undefined; opcoes: [string, string]; onChange: (v: string | null) => void }) {
   const av = useT().avaliacao
@@ -36,6 +36,29 @@ function ResultadoQualitativo({ lado, valor, opcoes, onChange }: { lado: string;
   )
 }
 
+function SeletorEscala({ lado, escala, valor, onChange }: { lado: string; escala: EscalaLado; valor: string | null | undefined; onChange: (v: string | null) => void }) {
+  const cor = corEscala(escala.opcoes, valor)
+  const rotulo = `${nomeValor(escala.rotulo)} (${lado})`
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs font-medium text-slate-600">{rotulo}</span>
+      <select
+        value={valor ?? ''}
+        onChange={(e) => onChange(e.target.value || null)}
+        className={clsx(
+          'block w-full rounded-lg border px-2.5 py-2 text-base font-medium focus:outline-none focus:ring-2 focus:ring-brand/20 sm:text-sm',
+          cor ? cor.classe : 'border-slate-300 bg-white text-slate-500',
+        )}
+      >
+        <option value="">—</option>
+        {escala.opcoes.map((op) => (
+          <option key={op} value={op}>{nomeValor(op)}</option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 export function LinhaTeste({
   teste,
   referencias,
@@ -50,7 +73,9 @@ export function LinhaTeste({
 }) {
   const av = useT().avaliacao
   const alterar = (parcial: Partial<ResultadoTeste>) => onChange({ ...teste, ...parcial })
-  const a = teste.tipo === 'bilateral' ? assimetria(teste.d, teste.e, teste.melhor) : null
+  const a = teste.tipo === 'bilateral' ? diferencaDoTeste(teste) : null
+  const comparativo = ehComparativo(teste)
+  const [rotulo1, rotulo2] = rotulosDosValores(teste)
   const nome = nomeTeste(teste)
   const unidade = nomeUnidade(teste.unidade)
 
@@ -89,20 +114,34 @@ export function LinhaTeste({
       )}
 
       {teste.tipo === 'bilateral' && (
-        <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[8rem_8rem_1fr]">
-          <EntradaNumero rotulo={av.direito} sufixo={unidade} valor={teste.d} onChange={(v) => alterar({ d: v })} />
-          <EntradaNumero rotulo={av.esquerdo} sufixo={unidade} valor={teste.e} onChange={(v) => alterar({ e: v })} />
-          <div className="col-span-2 text-sm sm:col-span-1" aria-live="polite">
-            {a ? (
-              <span className={clsx('inline-flex flex-wrap items-center gap-x-2 rounded-lg px-2.5 py-2', a.alerta ? 'bg-red-50 text-red-800' : 'bg-slate-100 text-slate-700')}>
-                <span>{av.diferenca} {formatarNumero(a.diferenca)} {unidade}</span>
-                <span className="font-semibold">{av.deficit} {formatarNumero(a.deficitPct)}%</span>
-                {a.ladoPior && <span>{av.ladoPior(a.ladoPior === 'D')}</span>}
-              </span>
-            ) : (
-              <span className="text-xs text-slate-400">{av.preenchaLados}</span>
-            )}
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[8rem_8rem_1fr]">
+            <EntradaNumero rotulo={rotulo1} sufixo={unidade} valor={teste.d} onChange={(v) => alterar({ d: v })} />
+            <EntradaNumero rotulo={rotulo2} sufixo={unidade} valor={teste.e} onChange={(v) => alterar({ e: v })} />
+            <div className="col-span-2 text-sm sm:col-span-1" aria-live="polite">
+              {a ? (
+                <span
+                  className={clsx(
+                    'inline-flex flex-wrap items-center gap-x-2 rounded-lg px-2.5 py-2',
+                    a.alerta ? 'bg-red-50 text-red-800' : teste.faixaOkPct ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-700',
+                  )}
+                >
+                  <span>{av.diferenca} {formatarNumero(a.diferenca)} {unidade}</span>
+                  <span className="font-semibold">{comparativo ? '' : `${av.deficit} `}{formatarNumero(a.deficitPct)}%</span>
+                  {a.ladoPior && <span>{av.ladoPior(a.ladoPior === 'D')}</span>}
+                </span>
+              ) : (
+                <span className="text-xs text-slate-400">{comparativo ? av.preenchaCampos : av.preenchaLados}</span>
+              )}
+              {teste.faixaOkPct && <div className="mt-1 text-xs text-slate-500">{av.faixaEsperada(teste.faixaOkPct[0], teste.faixaOkPct[1])}</div>}
+            </div>
           </div>
+          {teste.escalaLado && (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[8rem_8rem]">
+              <SeletorEscala lado={av.direito} escala={teste.escalaLado} valor={teste.escalaD} onChange={(v) => alterar({ escalaD: v })} />
+              <SeletorEscala lado={av.esquerdo} escala={teste.escalaLado} valor={teste.escalaE} onChange={(v) => alterar({ escalaE: v })} />
+            </div>
+          )}
         </div>
       )}
 

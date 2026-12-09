@@ -1,10 +1,10 @@
 import { AlertTriangle } from 'lucide-react'
 import { CartesianGrid, LabelList, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts'
-import { LIMITE_ASSIMETRIA_PCT, type PontoEvolucao } from '../../domain/avaliacao/calculos'
+import { ehComparativo, foraDaFaixa, LIMITE_ASSIMETRIA_PCT, type PontoEvolucao } from '../../domain/avaliacao/calculos'
 import type { ResultadoTeste } from '../../domain/avaliacao/tipos'
 import { t as textos, useT } from '../../i18n'
 import { formatarData, dataCurta } from '../../lib/datas'
-import { formatarNumero, nomeTeste, nomeUnidade } from './rotulos'
+import { formatarNumero, nomeTeste, nomeUnidade, rotulosDosValores } from './rotulos'
 
 // Cores das séries (validadas para daltonismo). Sempre as mesmas para cada lado,
 // independentemente da cor da clínica: a cor identifica o lado.
@@ -35,7 +35,7 @@ function pontoForma(forma: 'circulo' | 'quadrado', cor: string, raio: number) {
   }
 }
 
-function Dica({ active, payload, unidade, bilateral }: TooltipContentProps<number, string> & { unidade?: string; bilateral: boolean }) {
+function Dica({ active, payload, unidade, bilateral, rotulos, comparativo }: TooltipContentProps<number, string> & { unidade?: string; bilateral: boolean; rotulos: [string, string]; comparativo: boolean }) {
   if (!active || !payload?.length) return null
   const p = payload[0].payload as PontoEvolucao
   const av = textos().avaliacao
@@ -44,9 +44,9 @@ function Dica({ active, payload, unidade, bilateral }: TooltipContentProps<numbe
       <div className="mb-1 font-medium text-slate-900">{formatarData(p.data)}</div>
       {bilateral ? (
         <>
-          <div className="flex items-center gap-2 text-slate-700"><Marcador forma="circulo" cor={COR_D} /> {av.direito}: <strong>{num(p.d)} {unidade}</strong></div>
-          <div className="flex items-center gap-2 text-slate-700"><Marcador forma="quadrado" cor={COR_E} /> {av.esquerdo}: <strong>{num(p.e)} {unidade}</strong></div>
-          {p.deficitPct != null && <div className="mt-1 text-slate-600">{av.deficitEntreLados} {num(p.deficitPct)}%</div>}
+          <div className="flex items-center gap-2 text-slate-700"><Marcador forma="circulo" cor={COR_D} /> {rotulos[0]}: <strong>{num(p.d)} {unidade}</strong></div>
+          <div className="flex items-center gap-2 text-slate-700"><Marcador forma="quadrado" cor={COR_E} /> {rotulos[1]}: <strong>{num(p.e)} {unidade}</strong></div>
+          {p.deficitPct != null && <div className="mt-1 text-slate-600">{comparativo ? `${av.diferencaPct}:` : av.deficitEntreLados} {num(p.deficitPct)}%</div>}
         </>
       ) : (
         <div className="text-slate-700">{av.resultado}: <strong>{num(p.valor)} {unidade}</strong></div>
@@ -71,6 +71,8 @@ function rotuloUltimo(total: number, unidade?: string) {
 export function GraficoEvolucao({ teste, serie }: { teste: ResultadoTeste; serie: PontoEvolucao[] }) {
   const av = useT().avaliacao
   const bilateral = teste.tipo === 'bilateral'
+  const comparativo = ehComparativo(teste)
+  const rotulos = rotulosDosValores(teste)
   const unidade = nomeUnidade(teste.unidade)
   const titulo = `${nomeTeste(teste)}${unidade ? ` (${unidade})` : ''}`
 
@@ -82,8 +84,8 @@ export function GraficoEvolucao({ teste, serie }: { teste: ResultadoTeste; serie
         <span className="font-medium">{titulo}</span>
         {bilateral && (
           <span className="flex items-center gap-4 text-xs" style={{ color: TINTA_SECUNDARIA }}>
-            <span className="flex items-center gap-1.5"><Marcador forma="circulo" cor={COR_D} /> {av.direito}</span>
-            <span className="flex items-center gap-1.5"><Marcador forma="quadrado" cor={COR_E} /> {av.esquerdo}</span>
+            <span className="flex items-center gap-1.5"><Marcador forma="circulo" cor={COR_D} /> {rotulos[0]}</span>
+            <span className="flex items-center gap-1.5"><Marcador forma="quadrado" cor={COR_E} /> {rotulos[1]}</span>
           </span>
         )}
       </figcaption>
@@ -96,13 +98,13 @@ export function GraficoEvolucao({ teste, serie }: { teste: ResultadoTeste; serie
             <CartesianGrid vertical={false} stroke="#ececec" />
             <XAxis dataKey="data" tickFormatter={dataCurta} tick={{ fontSize: 11, fill: TINTA_SECUNDARIA }} axisLine={{ stroke: '#d4d4d4' }} tickLine={false} padding={{ left: 16, right: 16 }} />
             <YAxis tick={{ fontSize: 11, fill: TINTA_SECUNDARIA }} axisLine={false} tickLine={false} width={40} domain={['auto', 'auto']} padding={{ top: 12, bottom: 12 }} tickFormatter={(v: number) => num(v)} />
-            <Tooltip content={(p) => <Dica {...(p as TooltipContentProps<number, string>)} unidade={unidade} bilateral={bilateral} />} cursor={{ stroke: '#bdbdbd', strokeWidth: 1 }} />
+            <Tooltip content={(p) => <Dica {...(p as TooltipContentProps<number, string>)} unidade={unidade} bilateral={bilateral} rotulos={rotulos} comparativo={comparativo} />} cursor={{ stroke: '#bdbdbd', strokeWidth: 1 }} />
             {bilateral ? (
               <>
-                <Line type="linear" dataKey="d" name={av.direito} stroke={COR_D} strokeWidth={2} dot={pontoForma('circulo', COR_D, 5)} activeDot={pontoForma('circulo', COR_D, 7)} connectNulls isAnimationActive={false}>
+                <Line type="linear" dataKey="d" name={rotulos[0]} stroke={COR_D} strokeWidth={2} dot={pontoForma('circulo', COR_D, 5)} activeDot={pontoForma('circulo', COR_D, 7)} connectNulls isAnimationActive={false}>
                   <LabelList dataKey="d" content={rotuloUltimo(serie.length, unidade)} />
                 </Line>
-                <Line type="linear" dataKey="e" name={av.esquerdo} stroke={COR_E} strokeWidth={2} dot={pontoForma('quadrado', COR_E, 5)} activeDot={pontoForma('quadrado', COR_E, 7)} connectNulls isAnimationActive={false}>
+                <Line type="linear" dataKey="e" name={rotulos[1]} stroke={COR_E} strokeWidth={2} dot={pontoForma('quadrado', COR_E, 5)} activeDot={pontoForma('quadrado', COR_E, 7)} connectNulls isAnimationActive={false}>
                   <LabelList dataKey="e" content={rotuloUltimo(serie.length, unidade)} />
                 </Line>
               </>
@@ -123,9 +125,9 @@ export function GraficoEvolucao({ teste, serie }: { teste: ResultadoTeste; serie
               <th className="py-2 pr-4 font-medium">{av.data}</th>
               {bilateral ? (
                 <>
-                  <th className="py-2 pr-4 text-right font-medium">{av.direito}</th>
-                  <th className="py-2 pr-4 text-right font-medium">{av.esquerdo}</th>
-                  <th className="py-2 text-right font-medium">{av.deficit}</th>
+                  <th className="py-2 pr-4 text-right font-medium">{rotulos[0]}</th>
+                  <th className="py-2 pr-4 text-right font-medium">{rotulos[1]}</th>
+                  <th className="py-2 text-right font-medium">{comparativo ? av.diferencaPct : av.deficit}</th>
                 </>
               ) : (
                 <th className="py-2 text-right font-medium">{av.resultado}</th>
@@ -143,9 +145,9 @@ export function GraficoEvolucao({ teste, serie }: { teste: ResultadoTeste; serie
                     <td className="py-2 text-right tabular-nums">
                       {p.deficitPct == null ? (
                         '—'
-                      ) : p.deficitPct > LIMITE_ASSIMETRIA_PCT ? (
+                      ) : foraDaFaixa(p.deficitPct, teste.faixaOkPct) ? (
                         <span className="inline-flex items-center gap-1 font-medium text-red-700">
-                          <AlertTriangle className="size-3.5" aria-hidden /> {num(p.deficitPct)}%<span className="sr-only"> {av.acimaDe(LIMITE_ASSIMETRIA_PCT)}</span>
+                          <AlertTriangle className="size-3.5" aria-hidden /> {num(p.deficitPct)}%<span className="sr-only"> {teste.faixaOkPct ? av.faixaEsperada(teste.faixaOkPct[0], teste.faixaOkPct[1]) : av.acimaDe(LIMITE_ASSIMETRIA_PCT)}</span>
                         </span>
                       ) : (
                         `${num(p.deficitPct)}%`
@@ -159,7 +161,11 @@ export function GraficoEvolucao({ teste, serie }: { teste: ResultadoTeste; serie
             ))}
           </tbody>
         </table>
-        {bilateral && <p className="mt-2 text-xs text-slate-500">{av.deficitVermelho(LIMITE_ASSIMETRIA_PCT)}</p>}
+        {bilateral && (
+          <p className="mt-2 text-xs text-slate-500">
+            {teste.faixaOkPct ? av.foraDaFaixaVermelho(teste.faixaOkPct[0], teste.faixaOkPct[1]) : av.deficitVermelho(LIMITE_ASSIMETRIA_PCT)}
+          </p>
+        )}
       </div>
     </figure>
   )

@@ -23,6 +23,7 @@ export const LINHA = '#e2e2e2'
 export const COR_D = '#257de0'
 export const COR_E = '#f47230'
 export const VERMELHO = '#b42318'
+export const VERDE = '#067647'
 
 export const estilos = StyleSheet.create({
   // Sem lineHeight na página: herdado pelo número da página, ele faz o texto dinâmico sumir.

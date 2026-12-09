@@ -1,7 +1,9 @@
 import type { Timestamp } from 'firebase/firestore'
 import type { Plano } from '../config/produto'
 
-export type Papel = 'dono' | 'fisio'
+export type Papel = 'dono' | 'fisio' | 'secretaria' | 'admin'
+/** Funções que a dona/o dono pode dar a um membro (as permissões de cada uma serão definidas depois). */
+export const FUNCOES_EQUIPE = ['fisio', 'secretaria', 'admin'] as const satisfies readonly Papel[]
 
 export interface Clinica {
   id: string
@@ -21,6 +23,8 @@ export interface Membro {
   nome: string
   email: string
   ativo: boolean
+  /** Registro profissional (ex.: CREFITO), opcional. */
+  registro?: string
   /** Comissão sobre as sessões atendidas (0–100). Ausente = 0. */
   comissaoPct?: number
 }

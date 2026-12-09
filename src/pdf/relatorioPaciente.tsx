@@ -6,7 +6,7 @@ import { carregarBiblioteca } from '../biblioteca/servicoBiblioteca'
 import type { Clinica } from '../clinica/tipos'
 import { cargaDaSessao, sessaoRealizada } from '../domain/agenda/calculos'
 import type { Planejamento, SessaoAgenda } from '../domain/agenda/tipos'
-import { assimetria, classificacaoImc, idadeEm, imc, LIMITE_ASSIMETRIA_PCT, serieDoTeste, testesComHistorico, type PontoEvolucao } from '../domain/avaliacao/calculos'
+import { classificacaoImc, diferencaDoTeste, ehComparativo, foraDaFaixa, idadeEm, imc, LIMITE_ASSIMETRIA_PCT, serieDoTeste, testesComHistorico, type PontoEvolucao } from '../domain/avaliacao/calculos'
 import { referenciasDo } from '../domain/avaliacao/biblioteca'
 import { examesPreenchidos } from '../domain/avaliacao/modelos'
 import type { Avaliacao, DefinicaoTeste, ExameComplementar, ResultadoTeste } from '../domain/avaliacao/tipos'
@@ -14,8 +14,8 @@ import { t } from '../i18n'
 import { dataCurta, formatarData, hoje } from '../lib/datas'
 import { db } from '../lib/firebase'
 import type { Paciente } from '../pacientes/tipos'
-import { CATEGORIAS, formatarNumero as num, nomeCategoria, nomeTeste, nomeUnidade, nomeValor } from '../pages/avaliacoes/rotulos'
-import { Assinatura, baixarPdf, Campos, COR_D, COR_E, estilos, LINHA, limpar, marcaDa, nomeArquivo, Paragrafo, Relatorio, Secao, Tabela, TINTA_2, VERMELHO, type Coluna } from './base'
+import { CATEGORIAS, corEscala, formatarNumero as num, nomeCategoria, nomeTeste, nomeUnidade, nomeValor, rotulosDosValores } from '../pages/avaliacoes/rotulos'
+import { Assinatura, baixarPdf, Campos, COR_D, COR_E, estilos, VERDE, LINHA, limpar, marcaDa, nomeArquivo, Paragrafo, Relatorio, Secao, Tabela, TINTA_2, VERMELHO, type Coluna } from './base'
 
 export interface DadosRelatorioPaciente {
   clinica: Clinica
@@ -241,6 +241,26 @@ function ValorComAnterior({ atual, antes, unidade }: { atual: number | null | un
   )
 }
 
+/** Selo colorido da escala por lado (ex.: queda pélvica). */
+function SeloEscala({ teste, valor }: { teste: ResultadoTeste; valor?: string | null }) {
+  if (!teste.escalaLado || !valor) return null
+  const cor = corEscala(teste.escalaLado.opcoes, valor)
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 2 }}>
+      <Text style={{ fontSize: 6.5, paddingHorizontal: 3, paddingVertical: 1, borderRadius: 2, backgroundColor: cor?.fundo, color: cor?.texto }}>
+        {limpar(`${nomeValor(teste.escalaLado.rotulo)}: ${nomeValor(valor)}`)}
+      </Text>
+    </View>
+  )
+}
+
+/** Déficit (ou diferença %) com a cor do status: vermelho fora da faixa; verde quando o teste tem faixa própria e está dentro. */
+function CelulaDiferenca({ teste }: { teste: ResultadoTeste }) {
+  const a = diferencaDoTeste(teste)
+  const cor = a?.alerta ? VERMELHO : a && teste.faixaOkPct ? VERDE : undefined
+  return <Text style={{ textAlign: 'right', color: cor, fontWeight: cor ? 700 : 400 }}>{a ? `${num(a.deficitPct)}%` : '—'}</Text>
+}
+
 /** Nome do teste com valor de referência e faixa de risco embaixo (só os preenchidos). */
 function NomeComReferencia({ nome, refs }: { nome: string; refs: { referencia: string; faixaRisco: string } }) {
   const av = t().avaliacao
@@ -257,26 +277,51 @@ function TabelasTestes({ testes, anterior, biblioteca }: { testes: ResultadoTest
   const p = t().pdf
   const av = t().avaliacao
   const ant = (id: string) => anterior?.testes.find((x) => x.testeId === id)
-  const bilaterais = testes.filter((x) => x.tipo === 'bilateral')
+  const bilaterais = testes.filter((x) => x.tipo === 'bilateral' && !ehComparativo(x))
+  // Testes com dois campos próprios (ex.: CMJ × SJ): uma tabela por par de campos.
+  const comparativos = testes.filter((x) => x.tipo === 'bilateral' && ehComparativo(x))
+  const paresCampos = [...new Set(comparativos.map((x) => JSON.stringify(x.campos)))]
   const unicos = testes.filter((x) => x.tipo === 'unico')
   const qualitativos = testes.filter((x) => x.tipo === 'qualitativo')
   const nomeComUnidade = (x: ResultadoTeste) => <NomeComReferencia nome={`${nomeTeste(x)}${x.unidade ? ` (${limpar(nomeUnidade(x.unidade))})` : ''}`} refs={referenciasDo(x, biblioteca)} />
 
   const colBilateral: Coluna<ResultadoTeste>[] = [
     { titulo: p.colTeste, largura: 4, valor: nomeComUnidade },
-    { titulo: av.direito, largura: 1.6, direita: true, valor: (x) => <ValorComAnterior atual={x.d} antes={ant(x.testeId)?.d} /> },
-    { titulo: av.esquerdo, largura: 1.6, direita: true, valor: (x) => <ValorComAnterior atual={x.e} antes={ant(x.testeId)?.e} /> },
     {
-      titulo: p.colDeficit,
-      largura: 1.2,
+      titulo: av.direito,
+      largura: 1.6,
       direita: true,
-      valor: (x) => {
-        const a = assimetria(x.d, x.e, x.melhor)
-        return <Text style={{ textAlign: 'right', color: a?.alerta ? VERMELHO : undefined, fontWeight: a?.alerta ? 700 : 400 }}>{a ? `${num(a.deficitPct)}%` : '—'}</Text>
-      },
+      valor: (x) => (
+        <View>
+          <ValorComAnterior atual={x.d} antes={ant(x.testeId)?.d} />
+          <SeloEscala teste={x} valor={x.escalaD} />
+        </View>
+      ),
     },
+    {
+      titulo: av.esquerdo,
+      largura: 1.6,
+      direita: true,
+      valor: (x) => (
+        <View>
+          <ValorComAnterior atual={x.e} antes={ant(x.testeId)?.e} />
+          <SeloEscala teste={x} valor={x.escalaE} />
+        </View>
+      ),
+    },
+    { titulo: p.colDeficit, largura: 1.2, direita: true, valor: (x) => <CelulaDiferenca teste={x} /> },
     { titulo: p.colObs, largura: 3, valor: (x) => x.obs || '' },
   ]
+  const colComparativo = (campos: [string, string]): Coluna<ResultadoTeste>[] => {
+    const [r1, r2] = rotulosDosValores({ campos })
+    return [
+      { titulo: p.colTeste, largura: 4, valor: nomeComUnidade },
+      { titulo: limpar(r1), largura: 1.6, direita: true, valor: (x) => <ValorComAnterior atual={x.d} antes={ant(x.testeId)?.d} /> },
+      { titulo: limpar(r2), largura: 1.6, direita: true, valor: (x) => <ValorComAnterior atual={x.e} antes={ant(x.testeId)?.e} /> },
+      { titulo: av.diferencaPct, largura: 1.2, direita: true, valor: (x) => <CelulaDiferenca teste={x} /> },
+      { titulo: p.colObs, largura: 3, valor: (x) => x.obs || '' },
+    ]
+  }
   const colUnico: Coluna<ResultadoTeste>[] = [
     { titulo: p.colTeste, largura: 4, valor: nomeComUnidade },
     { titulo: p.colResultado, largura: 2, direita: true, valor: (x) => <ValorComAnterior atual={x.valor} antes={ant(x.testeId)?.valor} /> },
@@ -292,8 +337,13 @@ function TabelasTestes({ testes, anterior, biblioteca }: { testes: ResultadoTest
   return (
     <View>
       {bilaterais.length > 0 && <Tabela colunas={colBilateral} linhas={bilaterais} />}
-      {unicos.length > 0 && <View style={{ marginTop: bilaterais.length ? 10 : 0 }}><Tabela colunas={colUnico} linhas={unicos} /></View>}
-      {qualitativos.length > 0 && <View style={{ marginTop: bilaterais.length + unicos.length ? 10 : 0 }}><Tabela colunas={colQualitativo} linhas={qualitativos} /></View>}
+      {paresCampos.map((par, i) => (
+        <View key={par} style={{ marginTop: bilaterais.length || i ? 10 : 0 }}>
+          <Tabela colunas={colComparativo(JSON.parse(par))} linhas={comparativos.filter((x) => JSON.stringify(x.campos) === par)} />
+        </View>
+      ))}
+      {unicos.length > 0 && <View style={{ marginTop: bilaterais.length + comparativos.length ? 10 : 0 }}><Tabela colunas={colUnico} linhas={unicos} /></View>}
+      {qualitativos.length > 0 && <View style={{ marginTop: bilaterais.length + comparativos.length + unicos.length ? 10 : 0 }}><Tabela colunas={colQualitativo} linhas={qualitativos} /></View>}
     </View>
   )
 }
@@ -341,17 +391,28 @@ function GraficoTeste({ teste, serie }: { teste: ResultadoTeste; serie: PontoEvo
   const rotulosX = serie.length <= 6 ? serie.map((_, i) => i) : [0, Math.floor((serie.length - 1) / 2), serie.length - 1]
   const ultimo = serie[serie.length - 1]
   const unidade = limpar(nomeUnidade(teste.unidade))
-  const alerta = ultimo.deficitPct != null && ultimo.deficitPct > LIMITE_ASSIMETRIA_PCT
+  const alerta = ultimo.deficitPct != null && foraDaFaixa(ultimo.deficitPct, teste.faixaOkPct)
+  const okFaixa = ultimo.deficitPct != null && !alerta && !!teste.faixaOkPct
+  const comparativo = ehComparativo(teste)
+  const [r1, r2] = comparativo ? rotulosDosValores(teste).map(limpar) : [p.colD, p.colE]
 
   return (
     <View wrap={false} style={{ width: CARTAO, marginBottom: 12, borderWidth: 0.5, borderColor: LINHA, borderRadius: 4, padding: 6 }}>
       <Text style={{ fontWeight: 600, fontSize: 8.5 }}>{limpar(nomeTeste(teste))}{unidade ? ` (${unidade})` : ''}</Text>
       <Text style={[estilos.pequeno, { marginBottom: 2 }]}>
-        {bilateral ? `${formatarData(ultimo.data)}: ${p.colD} ${num(ultimo.d)} · ${p.colE} ${num(ultimo.e)}` : `${formatarData(ultimo.data)}: ${num(ultimo.valor)}`}
+        {bilateral ? `${formatarData(ultimo.data)}: ${r1} ${num(ultimo.d)} · ${r2} ${num(ultimo.e)}` : `${formatarData(ultimo.data)}: ${num(ultimo.valor)}`}
         {bilateral && ultimo.deficitPct != null && (
-          <Text style={{ color: alerta ? VERMELHO : TINTA_2, fontWeight: alerta ? 700 : 400 }}>{` · ${p.colDeficit} ${num(ultimo.deficitPct)}%`}</Text>
+          <Text style={{ color: alerta ? VERMELHO : okFaixa ? VERDE : TINTA_2, fontWeight: alerta || okFaixa ? 700 : 400 }}>{` · ${comparativo ? t().avaliacao.diferencaPct : p.colDeficit} ${num(ultimo.deficitPct)}%`}</Text>
         )}
       </Text>
+      {comparativo && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
+          <Svg width={7} height={7}><Circle cx={3.5} cy={3.5} r={2.6} fill={COR_D} /></Svg>
+          <Text style={[estilos.pequeno, { marginLeft: 2, marginRight: 6 }]}>{r1}</Text>
+          <Svg width={7} height={7}><Rect x={1} y={1} width={5} height={5} fill={COR_E} /></Svg>
+          <Text style={[estilos.pequeno, { marginLeft: 2 }]}>{r2}</Text>
+        </View>
+      )}
       <View style={{ position: 'relative', width: G.largura, height: G.altura }}>
         <Svg width={G.largura} height={G.altura}>
           {marcas.map((m, i) => (

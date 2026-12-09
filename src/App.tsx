@@ -5,6 +5,7 @@ import { IdiomaProvider } from './i18n'
 import { AbaAvaliacoes } from './pages/avaliacoes/AbaAvaliacoes'
 import { FormAvaliacao } from './pages/avaliacoes/FormAvaliacao'
 import { Biblioteca } from './pages/biblioteca/Biblioteca'
+import { Equipe } from './pages/equipe/Equipe'
 import { Configuracoes } from './pages/Configuracoes'
 import { Financeiro } from './pages/financeiro/Financeiro'
 import { Agenda } from './pages/agenda/Agenda'
@@ -42,6 +43,7 @@ const router = createBrowserRouter([
         ],
       },
       { path: '/biblioteca', element: <Biblioteca /> },
+      { path: '/equipe', element: <Equipe /> },
       { path: '/financeiro', element: <Financeiro /> },
       { path: '/relatorios', element: <Relatorios /> },
       { path: '/configuracoes', element: <Configuracoes /> },

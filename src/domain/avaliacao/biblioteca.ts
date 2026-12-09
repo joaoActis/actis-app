@@ -17,6 +17,7 @@ function grupo(categoria: CategoriaTeste, regiao: string, tipo: TipoResultado, i
 }
 
 const ADEQUADO: [string, string] = ['Adequado', 'Alterado']
+const QUEDA_PELVICA = { rotulo: 'Queda pélvica', opcoes: ['Não', 'Leve', 'Moderada', 'Acentuada'] }
 
 export const BIBLIOTECA_PADRAO: DefinicaoTeste[] = [
   ...grupo('ortopedico', 'MMII — Joelho', 'qualitativo', [
@@ -28,8 +29,8 @@ export const BIBLIOTECA_PADRAO: DefinicaoTeste[] = [
     ['Rot. Interna de Quadril', { referencia: '30–40°' }],
     ['Rot. Externa de Quadril', { referencia: '40–60°' }],
     ['Flexão de Quadril'],
-    ['Knee Extension Prone'],
   ], { unidade: '°' }),
+  ...grupo('flexibilidade', 'MMII — Quadril', 'unico', [['Knee Extension Prone']], { unidade: '°' }),
   ...grupo('flexibilidade', 'MMII — Quadril', 'qualitativo', [['Teste de Thomas']]),
   ...grupo('flexibilidade', 'MMII — Joelho / Isquiotibiais', 'bilateral', [
     ['Flexão de Joelho'],
@@ -53,10 +54,12 @@ export const BIBLIOTECA_PADRAO: DefinicaoTeste[] = [
     ['Side Hop Test', { unidade: 'reps' }],
   ]),
   ...grupo('funcional', 'MMII — Jump Tests', 'bilateral', [['CMJ Unilateral', { unidade: 'cm' }]]),
-  ...grupo('funcional', 'MMII — Jump Tests', 'unico', [['CMJ / Squat Jump', { unidade: 'cm' }]]),
+  // CMJ e SJ do mesmo atleta: aqui a diferença esperada fica entre 10% e 20%.
+  ...grupo('funcional', 'MMII — Jump Tests', 'bilateral', [['CMJ / Squat Jump', { unidade: 'cm', campos: ['CMJ', 'Squat Jump (SJ)'], faixaOkPct: [10, 20] }]]),
   ...grupo('funcional', 'MMII — Função Muscular', 'bilateral', [
     ['Single Leg Bridge Test', { unidade: 'reps', referencia: '> 26 reps' }],
-    ['Ponte Pélvica Unilateral', { unidade: 'reps' }],
+    // O id antigo é mantido para não perder o histórico nem os ajustes da clínica.
+    ['Ponte Pélvica Unilateral Isométrica', { id: 'pad-funcional-ponte-pelvica-unilateral', unidade: 's', escalaLado: QUEDA_PELVICA }],
     ['Side Plank Test', { unidade: 's' }],
     ['Single Leg Heel Raise', { unidade: 'reps' }],
   ]),

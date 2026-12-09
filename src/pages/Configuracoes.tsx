@@ -1,18 +1,17 @@
-import { FileText, ImagePlus, Library, Lock, LogOut, Trash2 } from 'lucide-react'
+import { FileText, ImagePlus, Library, Lock, LogOut, Trash2, UserCog } from 'lucide-react'
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { mensagemDeErro, sair } from '../auth/autenticacao'
 import { useUsuario } from '../auth/AuthProvider'
 import { CamposClinica } from '../clinica/CamposClinica'
 import { useClinica } from '../clinica/ClinicaProvider'
-import { atualizarClinica, definirComissao, enviarLogo, removerLogo, TIPOS_LOGO, validarArquivoLogo } from '../clinica/servicoClinica'
-import type { DadosClinicaEditaveis, Membro } from '../clinica/tipos'
+import { atualizarClinica, enviarLogo, removerLogo, TIPOS_LOGO, validarArquivoLogo } from '../clinica/servicoClinica'
+import type { DadosClinicaEditaveis } from '../clinica/tipos'
 import { validarDadosClinica, type ErrosClinica } from '../clinica/validacao'
-import { Alerta, Botao, EntradaNumero } from '../components/form'
+import { Alerta, Botao } from '../components/form'
 import { SeletorIdioma } from '../components/SeletorIdioma'
 import { PLANOS, planoDa, visualPersonalizado } from '../config/produto'
 import { useT } from '../i18n'
-import { useColecao } from '../lib/useFirestore'
 import { Cartao, TituloPagina } from '../components/ui'
 
 function SecaoLogo() {
@@ -157,57 +156,9 @@ function SecaoPlano() {
   )
 }
 
-function SecaoComissoes() {
-  const { clinica, membro } = useClinica()
-  const t = useT()
-  const a = t.paginas.ajustes
-  const { dados: membros } = useColecao<Membro & { id: string }>(`clinicas/${clinica.id}/membros`, 'nome')
-  const [valores, setValores] = useState<Record<string, number | null>>({})
-  const [mensagem, setMensagem] = useState<{ tipo: 'erro' | 'sucesso'; texto: string } | null>(null)
-  if (membro.papel !== 'dono') return null
-
-  async function salvar(uid: string) {
-    const v = valores[uid]
-    if (v == null || v < 0 || v > 100) return setMensagem({ tipo: 'erro', texto: a.comissaoInvalida })
-    try {
-      await definirComissao(clinica.id, uid, v)
-      setValores((atual) => {
-        const { [uid]: _, ...resto } = atual
-        return resto
-      })
-      setMensagem({ tipo: 'sucesso', texto: a.comissaoSalva })
-    } catch {
-      setMensagem({ tipo: 'erro', texto: a.comissaoErro })
-    }
-  }
-
-  return (
-    <Cartao>
-      <h2 className="font-semibold">{a.comissoes}</h2>
-      <p className="mt-1 text-sm text-slate-500">{a.comissoesDescricao}</p>
-      <ul className="mt-4 space-y-3">
-        {membros.map((m) => {
-          const valor = m.id in valores ? valores[m.id] : (m.comissaoPct ?? 0)
-          return (
-            <li key={m.id} className="flex flex-wrap items-end gap-3">
-              <div className="min-w-0 flex-1 text-sm">
-                <div className="truncate font-medium">{m.nome}</div>
-                <div className="text-xs text-slate-500">{m.papel === 'dono' ? t.comum.papeis.dono : t.comum.fisio}</div>
-              </div>
-              <EntradaNumero rotulo={a.comissao} sufixo="%" valor={valor} min={0} max={100} className="w-28" onChange={(v) => setValores((atual) => ({ ...atual, [m.id]: v }))} />
-              {m.id in valores && <Botao variante="secundario" onClick={() => salvar(m.id)}>{t.comum.acoes.salvar}</Botao>}
-            </li>
-          )
-        })}
-      </ul>
-      {mensagem && <div className="mt-4"><Alerta tipo={mensagem.tipo}>{mensagem.texto}</Alerta></div>}
-    </Cartao>
-  )
-}
-
 export function Configuracoes() {
   const usuario = useUsuario()
-  const { clinica } = useClinica()
+  const { clinica, membro } = useClinica()
   const t = useT()
   const a = t.paginas.ajustes
   return (
@@ -217,7 +168,6 @@ export function Configuracoes() {
         <div className="space-y-6">
           <SecaoDados />
           {visualPersonalizado(clinica) && <SecaoLogo />}
-          <SecaoComissoes />
         </div>
         <div className="space-y-6">
           <Cartao>
@@ -237,6 +187,14 @@ export function Configuracoes() {
               {t.comum.acoes.sair}
             </Botao>
           </Cartao>
+          {membro.papel === 'dono' && (
+            <Link to="/equipe" className="block lg:hidden">
+              <Cartao className="flex items-center gap-3 hover:bg-slate-50">
+                <UserCog className="size-5 text-slate-500" aria-hidden />
+                <span className="text-sm font-medium">{t.comum.nav.equipe}</span>
+              </Cartao>
+            </Link>
+          )}
           <Link to="/biblioteca" className="block lg:hidden">
             <Cartao className="flex items-center gap-3 hover:bg-slate-50">
               <Library className="size-5 text-slate-500" aria-hidden />

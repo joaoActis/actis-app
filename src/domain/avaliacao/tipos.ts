@@ -24,6 +24,15 @@ export interface DefinicaoTeste {
   referencia?: string
   /** Faixa de risco (texto livre, opcional). Aparece no relatório quando preenchida. */
   faixaRisco?: string
+  /**
+   * Teste com dois campos que não são lados (ex.: CMJ e Squat Jump). Os valores ficam em `d` (1º) e `e` (2º)
+   * e a diferença % é (1º − 2º) / 2º × 100.
+   */
+  campos?: [string, string]
+  /** Faixa de diferença % considerada adequada; fora dela fica em alerta. Sem faixa: alerta acima de 10%. */
+  faixaOkPct?: [number, number]
+  /** Escala por lado além do número (ex.: queda pélvica). Opções da melhor para a pior (verde → vermelho). */
+  escalaLado?: EscalaLado
   personalizado?: boolean
   /** Teste personalizado arquivado: some da escolha de testes, mas o histórico continua. */
   arquivado?: boolean
@@ -34,6 +43,11 @@ export interface AjusteTeste {
   id: string
   referencia?: string
   faixaRisco?: string
+}
+
+export interface EscalaLado {
+  rotulo: string
+  opcoes: string[]
 }
 
 export type Lado = 'D' | 'E'
@@ -50,6 +64,9 @@ export interface ResultadoTeste {
   /** Cópia da referência/faixa de risco da biblioteca quando o teste foi adicionado. */
   referencia?: string
   faixaRisco?: string
+  campos?: [string, string]
+  faixaOkPct?: [number, number]
+  escalaLado?: EscalaLado
   d?: number | null
   e?: number | null
   valor?: number | null
@@ -57,6 +74,8 @@ export interface ResultadoTeste {
   resultadoE?: string | null
   dorD?: number | null
   dorE?: number | null
+  escalaD?: string | null
+  escalaE?: string | null
   obs?: string
 }
 

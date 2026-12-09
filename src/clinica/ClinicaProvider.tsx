@@ -9,6 +9,8 @@ type EstadoClinica =
   | { status: 'carregando' }
   | { status: 'sem-clinica' }
   | { status: 'erro' }
+  /** A dona/o dono removeu esta pessoa da equipe. */
+  | { status: 'sem-acesso' }
   | { status: 'pronta'; clinica: Clinica; membro: Membro }
 
 const ClinicaContext = createContext<EstadoClinica>({ status: 'carregando' })
@@ -32,7 +34,8 @@ export function ClinicaProvider({ uid, children }: { uid: string; children: Reac
       pararClinica?.()
       pararMembro?.()
     }
-    const falhar = () => setEstado({ status: 'erro' })
+    // Quem perdeu o acesso também não lê a clínica: nesse caso o aviso de acesso removido prevalece.
+    const falhar = () => setEstado((atual) => (atual.status === 'sem-acesso' ? atual : { status: 'erro' }))
 
     const pararUsuario = onSnapshot(
       doc(db, 'usuarios', uid),
@@ -60,6 +63,7 @@ export function ClinicaProvider({ uid, children }: { uid: string; children: Reac
           doc(db, 'clinicas', clinicaId, 'membros', uid),
           (s) => {
             membro = { uid: s.id, ...(s.data() as Omit<Membro, 'uid'>) }
+            if (membro.ativo === false) return setEstado({ status: 'sem-acesso' })
             atualizar()
           },
           falhar,

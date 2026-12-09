@@ -57,6 +57,8 @@ function Rodape() {
 export function AppLayout() {
   useFechamentoAutomatico()
   const t = useT()
+  const { membro } = useClinica()
+  const itens = ITENS_NAV.filter((i) => !i.soDono || membro.papel === 'dono')
   return (
     <div className="flex h-full">
       {/* Menu lateral: tablet deitado e computador */}
@@ -65,7 +67,7 @@ export function AppLayout() {
           <Marca />
         </div>
         <nav className="flex flex-1 flex-col gap-0.5 px-3" aria-label={t.comum.nav.principal}>
-          {ITENS_NAV.map(({ para, chave, icone: Icone }) => (
+          {itens.map(({ para, chave, icone: Icone }) => (
             <NavLink
               key={para}
               to={para}
@@ -106,7 +108,7 @@ export function AppLayout() {
           className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
           aria-label={t.comum.nav.principal}
         >
-          {ITENS_NAV.filter((i) => i.noCelular).map(({ para, chave, icone: Icone }) => (
+          {itens.filter((i) => i.noCelular).map(({ para, chave, icone: Icone }) => (
             <NavLink
               key={para}
               to={para}

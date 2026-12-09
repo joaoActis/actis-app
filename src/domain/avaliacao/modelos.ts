@@ -1,3 +1,4 @@
+import { BIBLIOTECA_PADRAO } from './biblioteca'
 import type { Anamnese, Avaliacao, DadosAvaliacao, DefinicaoTeste, Esporte, ExameComplementar, ResultadoTeste } from './tipos'
 
 export const ANAMNESE_VAZIA: Anamnese = {
@@ -30,6 +31,9 @@ export function resultadoVazio(t: DefinicaoTeste): ResultadoTeste {
     unidade: t.unidade,
     melhor: t.melhor,
     opcoes: t.opcoes,
+    campos: t.campos,
+    faixaOkPct: t.faixaOkPct,
+    escalaLado: t.escalaLado,
     referencia: t.referencia?.trim() || undefined,
     faixaRisco: t.faixaRisco?.trim() || undefined,
     obs: '',
@@ -54,9 +58,13 @@ export function novaAvaliacao(data: string, anterior?: Avaliacao): DadosAvaliaca
     exameFisico: '',
     pesoKg: anterior.pesoKg,
     alturaCm: anterior.alturaCm,
-    testes: anterior.testes.map(({ testeId, nome, categoria, tipo, unidade, melhor, opcoes, referencia, faixaRisco }) => ({
-      testeId, nome, categoria, tipo, unidade, melhor, opcoes, referencia, faixaRisco, obs: '',
-    })),
+    // Testes padrão vêm da biblioteca atual (se o teste mudou de formato, a reavaliação já usa o novo).
+    testes: anterior.testes.map((r) => {
+      const padrao = BIBLIOTECA_PADRAO.find((d) => d.id === r.testeId)
+      if (padrao) return { ...resultadoVazio(padrao), referencia: r.referencia, faixaRisco: r.faixaRisco }
+      const { testeId, nome, categoria, tipo, unidade, melhor, opcoes, campos, faixaOkPct, escalaLado, referencia, faixaRisco } = r
+      return { testeId, nome, categoria, tipo, unidade, melhor, opcoes, campos, faixaOkPct, escalaLado, referencia, faixaRisco, obs: '' }
+    }),
     ...opcionais,
   }
 }

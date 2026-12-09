@@ -135,6 +135,24 @@ describe('edição pela dona', () => {
     await assertFails(updateDoc(doc(fs(env.authenticatedContext('bruno')), 'clinicas/clinica-a/membros/ana'), { comissaoPct: 10 }))
   })
 
+  it('cadastra e edita membros da equipe; o dono continua dono', async () => {
+    const ana = fs(env.authenticatedContext('ana'))
+    const novo = { papel: 'fisio', nome: 'Carla', email: 'carla@teste.com', registro: 'CREFITO 123', comissaoPct: 40, ativo: true, criadoEm: serverTimestamp() }
+    const lote = writeBatch(ana)
+    lote.set(doc(ana, 'clinicas/clinica-a/membros/carla'), novo)
+    lote.set(doc(ana, 'usuarios/carla'), { clinicaId: 'clinica-a', nome: 'Carla', email: 'carla@teste.com', criadoEm: serverTimestamp() })
+    await assertSucceeds(lote.commit())
+    const carla = doc(ana, 'clinicas/clinica-a/membros/carla')
+    await assertSucceeds(updateDoc(carla, { papel: 'secretaria', comissaoPct: 0, ativo: false }))
+    await assertFails(updateDoc(carla, { papel: 'dono' }))
+    await assertFails(updateDoc(carla, { email: 'outro@teste.com' }))
+    await assertFails(updateDoc(doc(ana, 'clinicas/clinica-a/membros/ana'), { ativo: false }))
+    await assertFails(setDoc(doc(ana, 'clinicas/clinica-a/membros/dani'), { ...novo, papel: 'dono' }))
+    await assertFails(setDoc(doc(ana, 'usuarios/eva'), { clinicaId: 'clinica-a', nome: 'Eva', email: 'e@e.com', criadoEm: serverTimestamp() }))
+    // Um fisio não cadastra ninguém.
+    await assertFails(setDoc(doc(fs(env.authenticatedContext('carla')), 'clinicas/clinica-a/membros/fabi'), novo))
+  })
+
   it('não troca o dono, não grava valores inválidos, não apaga', async () => {
     const ana = fs(env.authenticatedContext('ana'))
     await assertFails(updateDoc(doc(ana, 'clinicas', 'clinica-a'), { donoUid: 'bruno' }))

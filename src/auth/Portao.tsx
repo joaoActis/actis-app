@@ -12,6 +12,14 @@ function ConteudoComClinica() {
   const t = useT()
   if (estado.status === 'carregando') return <Carregando texto={t.comum.abrindoClinica} />
   if (estado.status === 'sem-clinica') return <CriarClinica />
+  if (estado.status === 'sem-acesso') {
+    return (
+      <div className="mx-auto max-w-sm px-4 py-16 text-center">
+        <Alerta tipo="info">{t.comum.semAcessoClinica}</Alerta>
+        <Botao variante="secundario" className="mt-4" onClick={() => sair()}>{t.comum.acoes.sair}</Botao>
+      </div>
+    )
+  }
   if (estado.status === 'erro') {
     return (
       <div className="mx-auto max-w-sm px-4 py-16 text-center">

@@ -66,6 +66,12 @@ service cloud.firestore {
       return !(campo in d) || d[campo] == null || (d[campo] is string && d[campo].size() <= max);
     }
 
+    function membroValido(d) {
+      return d.nome is string && d.nome.size() >= 2 && d.nome.size() <= 120
+        && percentual(d.get('comissaoPct', 0))
+        && textoOpcional(d, 'registro', 60);
+    }
+
     function sessaoValida(d) {
       return d.keys().hasOnly(['pacienteId', 'pacienteNome', 'fisioId', 'inicio', 'duracaoMin', 'status', 'evolucaoTexto',
                                'prescricao', 'dorAntes', 'dorDepois', 'pse', 'remarcadaDeId', 'remarcadaParaId', 'pacoteId',
@@ -114,6 +120,11 @@ service cloud.firestore {
         && request.resource.data.criadoEm == request.time
         && getAfter(caminhoClinica(request.resource.data.clinicaId)).data.donoUid == uid
         && getAfter(caminhoMembro(request.resource.data.clinicaId, uid)).data.papel == 'dono';
+      // A dona/o dono cria o perfil de um membro da equipe que acabou de cadastrar (mesma gravação do membro).
+      allow create: if dono(request.resource.data.clinicaId) && request.auth.uid != uid
+        && request.resource.data.keys().hasOnly(['clinicaId', 'nome', 'email', 'criadoEm'])
+        && request.resource.data.criadoEm == request.time
+        && getAfter(caminhoMembro(request.resource.data.clinicaId, uid)).data.papel in ['fisio', 'secretaria', 'admin'];
       allow update, delete: if false;
     }
 
@@ -139,7 +150,8 @@ service cloud.firestore {
       allow delete: if false;
 
       match /membros/{uid} {
-        allow read: if membroAtivo(cid);
+        // Cada pessoa lê o próprio cadastro (para saber se ainda tem acesso); a equipe ativa lê todos.
+        allow read: if membroAtivo(cid) || (logado() && request.auth.uid == uid);
         // Só o próprio criador vira dono, e só no momento em que a clínica nasce.
         allow create: if logado() && uid == request.auth.uid
           && !exists(caminhoClinica(cid))
@@ -150,10 +162,21 @@ service cloud.firestore {
           && request.resource.data.nome is string
           && request.resource.data.email is string
           && request.resource.data.criadoEm == request.time;
-        // A dona/o dono define a comissão. Convites e demais edições de equipe virão com a função de equipe.
+        // A dona/o dono cadastra membros da equipe (fisioterapeuta, secretária/o, administrador/a).
+        allow create: if dono(cid) && uid != request.auth.uid
+          && request.resource.data.keys().hasOnly(['papel', 'nome', 'email', 'registro', 'comissaoPct', 'ativo', 'criadoEm'])
+          && request.resource.data.papel in ['fisio', 'secretaria', 'admin']
+          && request.resource.data.ativo == true
+          && membroValido(request.resource.data)
+          && request.resource.data.email is string && request.resource.data.email.size() <= 200
+          && request.resource.data.criadoEm == request.time;
+        // ...e edita nome, função, registro, comissão e se está ativo. O dono continua dono e ativo.
         allow update: if dono(cid)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comissaoPct'])
-          && percentual(request.resource.data.comissaoPct);
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'papel', 'registro', 'comissaoPct', 'ativo'])
+          && membroValido(request.resource.data)
+          && request.resource.data.ativo is bool
+          && ((resource.data.papel == 'dono' && request.resource.data.papel == 'dono' && request.resource.data.ativo == true)
+              || (resource.data.papel != 'dono' && request.resource.data.papel in ['fisio', 'secretaria', 'admin']));
         allow delete: if false;
       }
 

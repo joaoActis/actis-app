@@ -3,7 +3,7 @@ import { textos } from '../definir'
 /** Textos usados em várias telas: menu, botões, mensagens gerais, datas e rótulos do domínio. */
 export const comum = textos({
   pt: {
-    nav: { inicio: 'Início', agenda: 'Agenda', pacientes: 'Pacientes', biblioteca: 'Biblioteca de testes', financeiro: 'Financeiro', relatorios: 'Relatórios', ajustes: 'Ajustes', principal: 'Principal' },
+    nav: { inicio: 'Início', agenda: 'Agenda', pacientes: 'Pacientes', biblioteca: 'Biblioteca de testes', equipe: 'Equipe', financeiro: 'Financeiro', relatorios: 'Relatórios', ajustes: 'Ajustes', principal: 'Principal' },
     acoes: {
       salvar: 'Salvar',
       cancelar: 'Cancelar',
@@ -19,6 +19,7 @@ export const comum = textos({
     },
     carregando: 'Carregando…',
     abrindoClinica: 'Abrindo sua clínica…',
+    semAcessoClinica: 'Seu acesso a esta clínica foi removido. Se isso for um engano, fale com a pessoa responsável pela clínica.',
     erroCarregarClinica: 'Não foi possível carregar os dados da clínica. Verifique sua conexão.',
     modoTeste: 'Modo de teste',
     emConstrucao: (fase: string) => `Em construção — ${fase}`,
@@ -71,11 +72,11 @@ export const comum = textos({
       Outros: 'Outros',
     } as Record<string, string>,
     planos: { essencial: 'Essencial', personalizado: 'Personalizado' },
-    papeis: { dono: 'Responsável', fisio: 'Fisioterapeuta' },
+    papeis: { dono: 'Responsável', fisio: 'Fisioterapeuta', secretaria: 'Secretário(a)', admin: 'Administrador(a)' },
     fisio: 'Fisio',
   },
   en: {
-    nav: { inicio: 'Home', agenda: 'Schedule', pacientes: 'Patients', biblioteca: 'Test library', financeiro: 'Finances', relatorios: 'Reports', ajustes: 'Settings', principal: 'Main' },
+    nav: { inicio: 'Home', agenda: 'Schedule', pacientes: 'Patients', biblioteca: 'Test library', equipe: 'Team', financeiro: 'Finances', relatorios: 'Reports', ajustes: 'Settings', principal: 'Main' },
     acoes: {
       salvar: 'Save',
       cancelar: 'Cancel',
@@ -91,6 +92,7 @@ export const comum = textos({
     },
     carregando: 'Loading…',
     abrindoClinica: 'Opening your clinic…',
+    semAcessoClinica: 'Your access to this clinic was removed. If this is a mistake, contact the clinic owner.',
     erroCarregarClinica: 'Could not load the clinic data. Check your connection.',
     modoTeste: 'Test mode',
     emConstrucao: (fase: string) => `Under construction — ${fase}`,
@@ -142,11 +144,11 @@ export const comum = textos({
       Outros: 'Other',
     },
     planos: { essencial: 'Essential', personalizado: 'Custom' },
-    papeis: { dono: 'Owner', fisio: 'Physiotherapist' },
+    papeis: { dono: 'Owner', fisio: 'Physiotherapist', secretaria: 'Secretary', admin: 'Administrator' },
     fisio: 'Physio',
   },
   es: {
-    nav: { inicio: 'Inicio', agenda: 'Agenda', pacientes: 'Pacientes', biblioteca: 'Biblioteca de pruebas', financeiro: 'Finanzas', relatorios: 'Informes', ajustes: 'Ajustes', principal: 'Principal' },
+    nav: { inicio: 'Inicio', agenda: 'Agenda', pacientes: 'Pacientes', biblioteca: 'Biblioteca de pruebas', equipe: 'Equipo', financeiro: 'Finanzas', relatorios: 'Informes', ajustes: 'Ajustes', principal: 'Principal' },
     acoes: {
       salvar: 'Guardar',
       cancelar: 'Cancelar',
@@ -162,6 +164,7 @@ export const comum = textos({
     },
     carregando: 'Cargando…',
     abrindoClinica: 'Abriendo tu clínica…',
+    semAcessoClinica: 'Tu acceso a esta clínica fue retirado. Si es un error, habla con la persona responsable de la clínica.',
     erroCarregarClinica: 'No se pudieron cargar los datos de la clínica. Revisa tu conexión.',
     modoTeste: 'Modo de prueba',
     emConstrucao: (fase: string) => `En construcción — ${fase}`,
@@ -213,7 +216,7 @@ export const comum = textos({
       Outros: 'Otros',
     },
     planos: { essencial: 'Esencial', personalizado: 'Personalizado' },
-    papeis: { dono: 'Responsable', fisio: 'Fisioterapeuta' },
+    papeis: { dono: 'Responsable', fisio: 'Fisioterapeuta', secretaria: 'Secretario(a)', admin: 'Administrador(a)' },
     fisio: 'Fisio',
   },
 })
