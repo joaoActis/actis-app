@@ -1,4 +1,5 @@
 import type { StatusSessao } from '../financeiro/tipos'
+import type { BlocoPrescricao, ModoPrescricao, TipoSessao } from './prescricao'
 
 export type { StatusSessao }
 
@@ -20,7 +21,14 @@ export interface SessaoAgenda {
   duracaoMin: number
   status: StatusSessao
   evolucaoTexto: string
+  /** Formato antigo (lista simples). Sessões novas gravam em `prescricaoBlocos`/`prescricaoTexto`. */
   prescricao: ItemPrescricao[]
+  tipoSessao?: TipoSessao
+  objetivo?: string
+  observacoes?: string
+  prescricaoModo?: ModoPrescricao
+  prescricaoBlocos?: BlocoPrescricao[]
+  prescricaoTexto?: string
   dorAntes: number | null // 0–10
   dorDepois: number | null // 0–10
   pse: number | null // percepção de esforço da sessão, 0–10

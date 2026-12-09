@@ -1,4 +1,5 @@
 import { collection, deleteDoc, doc, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
+import type { Prescricao } from '../domain/agenda/prescricao'
 import type { ItemPrescricao, Planejamento, SessaoAgenda, StatusSessao } from '../domain/agenda/tipos'
 import { db } from '../lib/firebase'
 
@@ -63,7 +64,13 @@ export async function vincularAoPacote(cid: string, pacoteId: string, sessoes: {
   await lote.commit()
 }
 
-export type AlteracaoSessao = Partial<Pick<SessaoAgenda, 'status' | 'evolucaoTexto' | 'prescricao' | 'dorAntes' | 'dorDepois' | 'pse' | 'inicio' | 'duracaoMin'>>
+export type AlteracaoSessao = Partial<
+  Pick<
+    SessaoAgenda,
+    | 'status' | 'evolucaoTexto' | 'prescricao' | 'dorAntes' | 'dorDepois' | 'pse' | 'inicio' | 'duracaoMin'
+    | 'tipoSessao' | 'objetivo' | 'observacoes' | 'prescricaoModo' | 'prescricaoBlocos' | 'prescricaoTexto'
+  >
+>
 
 export async function atualizarSessao(cid: string, sid: string, alteracao: AlteracaoSessao) {
   await updateDoc(doc(db, caminhoSessoes(cid), sid), { ...alteracao, atualizadoEm: serverTimestamp() })
@@ -94,4 +101,17 @@ export async function excluirSessao(cid: string, sid: string) {
 
 export async function salvarPlanejamento(cid: string, pid: string, uid: string, p: Planejamento) {
   await setDoc(doc(db, caminhoPlanejamento(cid, pid)), { ...p, atualizadoPor: uid, atualizadoEm: serverTimestamp() })
+}
+
+// ── Modelos de prescrição (por clínica) ──
+export const caminhoModelosPrescricao = (cid: string) => `clinicas/${cid}/modelosPrescricao`
+
+export async function salvarModeloPrescricao(cid: string, uid: string, nome: string, p: Prescricao): Promise<string> {
+  const ref = doc(collection(db, caminhoModelosPrescricao(cid)))
+  await setDoc(ref, { nome: nome.trim(), modo: p.modo, blocos: p.blocos, texto: p.texto, criadoPor: uid, criadoEm: serverTimestamp() })
+  return ref.id
+}
+
+export async function excluirModeloPrescricao(cid: string, id: string) {
+  await deleteDoc(doc(db, caminhoModelosPrescricao(cid), id))
 }

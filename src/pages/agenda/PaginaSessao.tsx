@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ArrowLeft, CalendarClock, Repeat2, Trash2 } from 'lucide-react'
+import { ArrowLeft, CalendarClock, ClipboardList, Repeat2, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { useUsuario } from '../../auth/AuthProvider'
@@ -11,20 +11,22 @@ import { Alerta, AreaTexto, Botao, Campo, Carregando, EntradaNumero, Modal } fro
 import { Cartao } from '../../components/ui'
 import { cargaDaSessao } from '../../domain/agenda/calculos'
 import { hora, nomeDiaLongo, somarMinutos } from '../../domain/agenda/datas'
+import { temPrescricao } from '../../domain/agenda/prescricao'
 import type { SessaoAgenda } from '../../domain/agenda/tipos'
 import { formatarReais } from '../../domain/financeiro/dinheiro'
 import { localeAtual, useT } from '../../i18n'
 import { formatarData } from '../../lib/datas'
 import { useDocumento } from '../../lib/useFirestore'
-import { EditorPrescricao } from './EditorPrescricao'
+import { ModalPrescricao } from './ModalPrescricao'
+import { ResumoPrescricao } from './ResumoPrescricao'
 
-type Rascunho = Pick<SessaoAgenda, 'status' | 'evolucaoTexto' | 'prescricao' | 'dorAntes' | 'dorDepois' | 'pse' | 'duracaoMin'>
+// A prescrição não entra aqui: ela é registrada e salva na janela própria (ModalPrescricao).
+type Rascunho = Pick<SessaoAgenda, 'status' | 'evolucaoTexto' | 'dorAntes' | 'dorDepois' | 'pse' | 'duracaoMin'>
 
 function rascunhoDe(s: SessaoAgenda): Rascunho {
   return {
     status: s.status,
     evolucaoTexto: s.evolucaoTexto ?? '',
-    prescricao: s.prescricao ?? [],
     dorAntes: s.dorAntes ?? null,
     dorDepois: s.dorDepois ?? null,
     pse: s.pse ?? null,
@@ -54,6 +56,7 @@ function EditorSessao({ sessao }: { sessao: SessaoAgenda }) {
   const [mensagem, setMensagem] = useState<{ tipo: 'erro' | 'sucesso'; texto: string } | null>(null)
   const [remarcando, setRemarcando] = useState(false)
   const [excluindo, setExcluindo] = useState(false)
+  const [prescrevendo, setPrescrevendo] = useState(false)
   const { dados: doPaciente } = useSessoesPaciente(clinica.id, sessao.pacienteId)
 
   const alterado = JSON.stringify(r) !== JSON.stringify(original)
@@ -77,7 +80,7 @@ function EditorSessao({ sessao }: { sessao: SessaoAgenda }) {
     return () => window.removeEventListener('beforeunload', aviso)
   }, [alterado])
 
-  const anterior = doPaciente.find((s) => s.inicio < sessao.inicio && s.id !== sessao.id && s.prescricao?.length)
+  const anterior = doPaciente.find((s) => s.inicio < sessao.inicio && s.id !== sessao.id && temPrescricao(s))
   const carga = cargaDaSessao(r.pse, r.duracaoMin)
   const data = sessao.inicio.slice(0, 10)
 
@@ -90,11 +93,8 @@ function EditorSessao({ sessao }: { sessao: SessaoAgenda }) {
     setSalvando(true)
     setMensagem(null)
     try {
-      const prescricao = r.prescricao.filter((p) => p.exercicio.trim())
-      await atualizarSessao(clinica.id, sessao.id, { ...r, prescricao })
-      const salvo = { ...r, prescricao }
-      setOriginal(salvo)
-      setR(salvo)
+      await atualizarSessao(clinica.id, sessao.id, r)
+      setOriginal(r)
       setMensagem({ tipo: 'sucesso', texto: a.sessaoSalva })
     } catch {
       setMensagem({ tipo: 'erro', texto: r.status !== original.status ? a.erroStatusFechado : a.erroSalvarConexao })
@@ -200,12 +200,13 @@ function EditorSessao({ sessao }: { sessao: SessaoAgenda }) {
           </Cartao>
 
           <Cartao>
-            <h2 className="mb-3 font-semibold">{a.prescricao}</h2>
-            <EditorPrescricao
-              itens={r.prescricao}
-              onChange={(prescricao) => set({ prescricao })}
-              anterior={anterior ? { data: anterior.inicio.slice(0, 10), itens: anterior.prescricao } : undefined}
-            />
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">{a.prescricao}</h2>
+              <Botao variante={temPrescricao(sessao) ? 'secundario' : 'primario'} onClick={() => setPrescrevendo(true)}>
+                <ClipboardList className="size-4" aria-hidden /> {temPrescricao(sessao) ? a.editarPrescricao : a.registrarPrescricao}
+              </Botao>
+            </div>
+            <ResumoPrescricao sessao={sessao} />
           </Cartao>
 
           <Cartao>
@@ -235,6 +236,7 @@ function EditorSessao({ sessao }: { sessao: SessaoAgenda }) {
         )}
       </form>
 
+      <ModalPrescricao aberto={prescrevendo} onFechar={() => setPrescrevendo(false)} sessao={sessao} anterior={anterior} onSalvo={() => setMensagem({ tipo: 'sucesso', texto: a.prescricaoSalva })} />
       <ModalRemarcar aberto={remarcando} onFechar={() => setRemarcando(false)} sessao={sessao} uid={usuario.uid} onRemarcada={(id) => navigate(`/agenda/sessoes/${id}`)} />
       <Modal aberto={excluindo} onFechar={() => setExcluindo(false)} titulo={a.excluirSessao} largura="max-w-md">
         <p className="text-sm text-slate-600">{a.excluirTexto(sessao.pacienteNome, formatarData(data), hora(sessao.inicio))}</p>

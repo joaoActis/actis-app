@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { useUsuario } from '../../auth/AuthProvider'
 import { useSessoesPaciente } from '../../agenda/hooks'
 import { caminhoPlanejamento, salvarPlanejamento } from '../../agenda/servicoAgenda'
+import { contarExercicios, prescricaoDaSessao } from '../../domain/agenda/prescricao'
 import { ChipStatus } from '../../agenda/status'
 import { useClinica } from '../../clinica/ClinicaProvider'
 import { Alerta, AreaTexto, Botao, Campo, Carregando } from '../../components/form'
@@ -25,6 +26,7 @@ import { usePaciente } from './PerfilPaciente'
 function ItemSessao({ s }: { s: SessaoAgenda }) {
   const data = s.inicio.slice(0, 10)
   const carga = cargaDaSessao(s.pse, s.duracaoMin)
+  const nExercicios = contarExercicios(prescricaoDaSessao(s, '').blocos)
   const tp = useT().pacientes
   return (
     <li>
@@ -45,7 +47,8 @@ function ItemSessao({ s }: { s: SessaoAgenda }) {
             sessaoRealizada(s) && <p className="mt-1 text-sm text-amber-700">{tp.evolucaoPendente}</p>
           )}
           <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-500">
-            {s.prescricao?.length > 0 && <span>{tp.nExercicios(s.prescricao.length)}</span>}
+            {s.objetivo && <span className="font-medium text-slate-700">{s.objetivo}</span>}
+            {nExercicios > 0 && <span>{tp.nExercicios(nExercicios)}</span>}
             {(s.dorAntes != null || s.dorDepois != null) && <span>{tp.dor(String(s.dorAntes ?? '—'), String(s.dorDepois ?? '—'))}</span>}
             {carga != null && <span>{tp.cargaUA(num(carga))}</span>}
           </p>

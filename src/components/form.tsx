@@ -164,7 +164,9 @@ export function EntradaDinheiro({
 /** Janela sobreposta (fecha com Esc ou no X). */
 export function Modal({ aberto, onFechar, titulo, children, largura = 'max-w-2xl' }: { aberto: boolean; onFechar: () => void; titulo: string; children: ReactNode; largura?: string }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const abertoRef = useRef(aberto)
   useEffect(() => {
+    abertoRef.current = aberto
     const d = ref.current
     if (!d) return
     if (aberto && !d.open) d.showModal()
@@ -173,8 +175,12 @@ export function Modal({ aberto, onFechar, titulo, children, largura = 'max-w-2xl
   return (
     <dialog
       ref={ref}
-      onClose={onFechar}
-      onCancel={onFechar}
+      // Quem decide fechar é quem abriu (pode pedir confirmação): o Esc só avisa.
+      onClose={() => abertoRef.current && onFechar()}
+      onCancel={(e) => {
+        e.preventDefault()
+        onFechar()
+      }}
       className={clsx('m-auto w-[calc(100%-1.5rem)] rounded-2xl border border-slate-200 p-0 shadow-xl backdrop:bg-slate-900/40', largura)}
     >
       {aberto && (

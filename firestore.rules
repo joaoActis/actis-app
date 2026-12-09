@@ -61,10 +61,22 @@ service cloud.firestore {
     function mesFechado(cid, data) {
       return exists(/databases/$(database)/documents/clinicas/$(cid)/fechamentos/$(mesDe(data)));
     }
+    // Campo de texto que pode faltar (documentos antigos) ou vir nulo.
+    function textoOpcional(d, campo, max) {
+      return !(campo in d) || d[campo] == null || (d[campo] is string && d[campo].size() <= max);
+    }
+
     function sessaoValida(d) {
       return d.keys().hasOnly(['pacienteId', 'pacienteNome', 'fisioId', 'inicio', 'duracaoMin', 'status', 'evolucaoTexto',
                                'prescricao', 'dorAntes', 'dorDepois', 'pse', 'remarcadaDeId', 'remarcadaParaId', 'pacoteId',
-                               'valorSessaoCentavos', 'comissaoPct', 'criadoPor', 'criadoEm', 'atualizadoEm'])
+                               'valorSessaoCentavos', 'comissaoPct', 'criadoPor', 'criadoEm', 'atualizadoEm',
+                               'tipoSessao', 'objetivo', 'observacoes', 'prescricaoModo', 'prescricaoBlocos', 'prescricaoTexto'])
+        && (!('tipoSessao' in d) || d.tipoSessao in ['atendimento', 'avaliacao', 'reavaliacao'])
+        && (!('prescricaoModo' in d) || d.prescricaoModo in ['blocos', 'texto'])
+        && (!('prescricaoBlocos' in d) || (d.prescricaoBlocos is list && d.prescricaoBlocos.size() <= 20))
+        && textoOpcional(d, 'objetivo', 200)
+        && textoOpcional(d, 'observacoes', 20000)
+        && textoOpcional(d, 'prescricaoTexto', 20000)
         && (d.get('pacoteId', null) == null || d.pacoteId is string)
         && centavos(d.get('valorSessaoCentavos', 0))
         && percentual(d.get('comissaoPct', 0))
@@ -77,10 +89,6 @@ service cloud.firestore {
         && d.prescricao is list && d.prescricao.size() <= 100
         && notaOuNulo(d.dorAntes) && notaOuNulo(d.dorDepois) && notaOuNulo(d.pse)
         && d.atualizadoEm == request.time;
-    }
-    // Campo de texto que pode faltar (documentos antigos) ou vir nulo.
-    function textoOpcional(d, campo, max) {
-      return !(campo in d) || d[campo] == null || (d[campo] is string && d[campo].size() <= max);
     }
 
     function avaliacaoValida(d) {
@@ -325,6 +333,21 @@ service cloud.firestore {
           && textoOpcional(request.resource.data, 'referencia', 300)
           && textoOpcional(request.resource.data, 'faixaRisco', 300)
           && (!('arquivado' in request.resource.data) || request.resource.data.arquivado is bool);
+        allow delete: if membroAtivo(cid);
+      }
+
+      // Modelos de prescrição reutilizáveis (qualquer membro cria, usa e apaga).
+      match /modelosPrescricao/{mid} {
+        allow read: if membroAtivo(cid);
+        allow create: if membroAtivo(cid)
+          && request.resource.data.keys().hasOnly(['nome', 'modo', 'blocos', 'texto', 'criadoPor', 'criadoEm'])
+          && request.resource.data.nome is string && request.resource.data.nome.size() >= 1 && request.resource.data.nome.size() <= 80
+          && request.resource.data.modo in ['blocos', 'texto']
+          && request.resource.data.blocos is list && request.resource.data.blocos.size() <= 20
+          && request.resource.data.texto is string && request.resource.data.texto.size() <= 20000
+          && request.resource.data.criadoPor == request.auth.uid
+          && request.resource.data.criadoEm == request.time;
+        allow update: if false;
         allow delete: if membroAtivo(cid);
       }
 
