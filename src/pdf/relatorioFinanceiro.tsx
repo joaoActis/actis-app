@@ -3,8 +3,8 @@ import { Text, View } from '@react-pdf/renderer'
 import type { Clinica } from '../clinica/tipos'
 import { formatarReais } from '../domain/financeiro/dinheiro'
 import { despesasFixasDoMes, type DespesaFixa } from '../domain/financeiro/despesasFixas'
-import type { RelatorioMensal, ResumoFisio } from '../domain/financeiro/relatorioMensal'
-import type { DespesaDoc, PacoteDoc, PagamentoDoc } from '../financeiro/servicoFinanceiro'
+import { resultadoDe, type RelatorioMensal, type ResumoFisio } from '../domain/financeiro/relatorioMensal'
+import type { DespesaDoc, PacoteDoc, PagamentoComissaoDoc, PagamentoDoc } from '../financeiro/servicoFinanceiro'
 import { t } from '../i18n'
 import { formatarData, formatarMesAno } from '../lib/datas'
 import { baixarPdf, estilos, LINHA, marcaDa, nomeArquivo, Relatorio, Secao, Tabela, TINTA_2 } from './base'
@@ -17,7 +17,7 @@ export interface DadosRelatorioFinanceiro {
   fechadoEm: string | null
   fechado: boolean
   /** Listas do mês (quando disponíveis na tela). */
-  detalhes?: { fixas: DespesaFixa[]; variaveis: DespesaDoc[]; pacotes: PacoteDoc[]; pagamentos: PagamentoDoc[] }
+  detalhes?: { fixas: DespesaFixa[]; variaveis: DespesaDoc[]; pacotes: PacoteDoc[]; pagamentos: PagamentoDoc[]; comissoesPagas?: PagamentoComissaoDoc[] }
 }
 
 const mesComMaiuscula = (mes: string) => {
@@ -50,6 +50,7 @@ function ConteudoFinanceiro({ clinica, rel, nomeFisio, fechadoEm, fechado, detal
   const tt = t()
   const p = tt.pdf
   const f = tt.financeiro
+  const c = tt.comissoes
   const r$ = formatarReais
   const categoria = (c: string) => tt.comum.categoriasDespesa[c] ?? c
   const totalFixas = rel.despesasFixasCentavos ?? 0
@@ -80,6 +81,21 @@ function ConteudoFinanceiro({ clinica, rel, nomeFisio, fechadoEm, fechado, detal
         </View>
       </Secao>
 
+      <Secao titulo={c.resultado} cor={cor}>
+        <Tabela<[string, number]>
+          colunas={[
+            { titulo: '', largura: 4, valor: (x) => x[0] },
+            { titulo: p.colValor, largura: 2, direita: true, valor: (x) => r$(Math.abs(x[1])) },
+          ]}
+          linhas={[
+            [c.linhaRealizado, rel.realizadoCentavos],
+            [c.linhaComissoes, -rel.comissoesCentavos],
+            [c.linhaDespesas, -rel.despesasCentavos],
+          ]}
+          total={[c.linhaResultado, r$(resultadoDe(rel))]}
+        />
+      </Secao>
+
       <Secao titulo={p.comissoes} cor={cor}>
         {rel.porFisio.length === 0 ? (
           <Text style={estilos.pequeno}>{f.semComissoes}</Text>
@@ -90,10 +106,11 @@ function ConteudoFinanceiro({ clinica, rel, nomeFisio, fechadoEm, fechado, detal
               { titulo: f.colSessoes, largura: 1.2, direita: true, valor: (x) => String(x.sessoesRealizadas) },
               { titulo: f.colFaltas, largura: 1.4, direita: true, valor: (x) => String(x.faltasCobradas) },
               { titulo: f.colFaturado, largura: 2, direita: true, valor: (x) => r$(x.faturamentoCentavos) },
-              { titulo: f.colComissao, largura: 2, direita: true, valor: (x) => r$(x.comissaoCentavos) },
+              { titulo: c.colGerada, largura: 2, direita: true, valor: (x) => r$(x.comissaoCentavos) },
+              { titulo: c.colPaga, largura: 2, direita: true, valor: (x) => r$(x.comissaoPagaCentavos ?? 0) },
             ]}
             linhas={rel.porFisio}
-            total={[p.total, String(rel.sessoesRealizadas), String(rel.faltasCobradas), r$(rel.realizadoCentavos), r$(rel.comissoesCentavos)]}
+            total={[p.total, String(rel.sessoesRealizadas), String(rel.faltasCobradas), r$(rel.realizadoCentavos), r$(rel.comissoesCentavos), r$(rel.comissoesPagasCentavos ?? 0)]}
           />
         )}
       </Secao>
@@ -151,6 +168,21 @@ function ConteudoFinanceiro({ clinica, rel, nomeFisio, fechadoEm, fechado, detal
               />
             )}
           </Secao>
+
+          {!!detalhes.comissoesPagas?.length && (
+            <Secao titulo={c.pagasNoMes} cor={cor}>
+              <Tabela<PagamentoComissaoDoc>
+                colunas={[
+                  { titulo: p.colData, largura: 1.4, valor: (x) => formatarData(x.data) },
+                  { titulo: c.fisio, largura: 3, valor: (x) => nomeFisio(x.fisioId) },
+                  { titulo: p.colDescricao, largura: 3, valor: (x) => x.obs || '—' },
+                  { titulo: p.colValor, largura: 1.6, direita: true, valor: (x) => r$(x.valorCentavos) },
+                ]}
+                linhas={[...detalhes.comissoesPagas].sort((a, b) => a.data.localeCompare(b.data))}
+                total={[p.total, '', '', r$(soma(detalhes.comissoesPagas, (x) => x.valorCentavos))]}
+              />
+            </Secao>
+          )}
 
           <Secao titulo={p.recebimentos} cor={cor}>
             {detalhes.pagamentos.length === 0 ? (

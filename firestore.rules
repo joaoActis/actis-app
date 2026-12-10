@@ -321,6 +321,24 @@ service cloud.firestore {
         allow delete: if dono(cid) && !mesFechado(cid, resource.data.data);
       }
 
+      // Comissões pagas aos fisios: conta própria, separada das despesas.
+      // O fisio pode ver os pagamentos que recebeu; lançar e apagar é só da dona/do dono.
+      match /pagamentosComissao/{id} {
+        allow read: if dono(cid) || (membroAtivo(cid) && resource.data.fisioId == request.auth.uid);
+        allow create: if dono(cid)
+          && request.resource.data.keys().hasOnly(['fisioId', 'data', 'valorCentavos', 'obs', 'criadoPor', 'criadoEm'])
+          && request.resource.data.fisioId is string && request.resource.data.fisioId.size() >= 1 && request.resource.data.fisioId.size() <= 128
+          && dataValida(request.resource.data.data)
+          && centavos(request.resource.data.valorCentavos) && request.resource.data.valorCentavos > 0
+          && request.resource.data.obs is string && request.resource.data.obs.size() <= 300
+          && request.resource.data.criadoPor == request.auth.uid
+          && request.resource.data.criadoEm == request.time
+          && !mesFechado(cid, request.resource.data.data);
+        // Pagamento errado: apagar e lançar de novo (enquanto o mês estiver aberto).
+        allow update: if false;
+        allow delete: if dono(cid) && !mesFechado(cid, resource.data.data);
+      }
+
       // Despesas fixas (lançadas todo mês de inicioMes até fimMes).
       // Depois que um mês do período foi fechado, só dá para encerrar (mudar fimMes): reajustes
       // viram uma nova despesa fixa a partir do mês seguinte, preservando o passado.

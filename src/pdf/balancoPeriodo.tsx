@@ -3,7 +3,7 @@ import { Text, View } from '@react-pdf/renderer'
 import type { Clinica } from '../clinica/tipos'
 import type { BalancoPeriodo, MesDoBalanco } from '../domain/financeiro/balancoPeriodo'
 import { formatarReais } from '../domain/financeiro/dinheiro'
-import type { ResumoFisio } from '../domain/financeiro/relatorioMensal'
+import { resultadoDe, type ResumoFisio } from '../domain/financeiro/relatorioMensal'
 import { t } from '../i18n'
 import { formatarMesAno } from '../lib/datas'
 import { baixarPdf, estilos, marcaDa, nomeArquivo, Relatorio, Secao, Tabela, TINTA_2 } from './base'
@@ -37,6 +37,7 @@ function Conteudo({ balanco, nomeFisio, cor }: DadosBalancoPdf & { cor: string }
   const b = tt.balanco
   const f = tt.financeiro
   const p = tt.pdf
+  const c = tt.comissoes
   const r$ = formatarReais
   const tot = balanco.total
   const abertos = balanco.mesesContados - balanco.mesesFechados
@@ -58,19 +59,35 @@ function Conteudo({ balanco, nomeFisio, cor }: DadosBalancoPdf & { cor: string }
         </View>
       </Secao>
 
+      <Secao titulo={c.resultado} cor={cor}>
+        <Tabela<[string, number]>
+          colunas={[
+            { titulo: '', largura: 4, valor: (x) => x[0] },
+            { titulo: p.colValor, largura: 2, direita: true, valor: (x) => r$(Math.abs(x[1])) },
+          ]}
+          linhas={[
+            [c.linhaRealizado, tot.realizadoCentavos],
+            [c.linhaComissoes, -tot.comissoesCentavos],
+            [c.linhaDespesas, -tot.despesasCentavos],
+          ]}
+          total={[c.linhaResultado, r$(resultadoDe(tot))]}
+        />
+      </Secao>
+
       <Secao titulo={b.mesAMes} cor={cor}>
         <Tabela<MesDoBalanco>
           colunas={[
-            { titulo: b.colMes, largura: 2.2, valor: (m) => comMaiuscula(formatarMesAno(m.mes)) },
-            { titulo: b.colSituacao, largura: 1.4, valor: (m) => (!m.rel ? b.futuro : m.fechado ? b.fechado : b.aberto) },
+            { titulo: b.colMes, largura: 2, valor: (m) => comMaiuscula(formatarMesAno(m.mes)) },
+            { titulo: b.colSituacao, largura: 1.2, valor: (m) => (!m.rel ? b.futuro : m.fechado ? b.fechado : b.aberto) },
             { titulo: b.realizado, largura: 1.6, direita: true, valor: (m) => (m.rel ? r$(m.rel.realizadoCentavos) : '—') },
             { titulo: b.vendido, largura: 1.6, direita: true, valor: (m) => (m.rel ? r$(m.rel.vendidoCentavos) : '—') },
             { titulo: b.recebido, largura: 1.6, direita: true, valor: (m) => (m.rel ? r$(m.rel.recebidoCentavos) : '—') },
             { titulo: b.despesas, largura: 1.6, direita: true, valor: (m) => (m.rel ? r$(m.rel.despesasCentavos) : '—') },
             { titulo: b.saldo, largura: 1.6, direita: true, valor: (m) => (m.rel ? r$(m.rel.saldoCaixaCentavos) : '—') },
+            { titulo: c.colResultado, largura: 1.6, direita: true, valor: (m) => (m.rel ? r$(resultadoDe(m.rel)) : '—') },
           ]}
           linhas={balanco.meses}
-          total={[b.total, '', r$(tot.realizadoCentavos), r$(tot.vendidoCentavos), r$(tot.recebidoCentavos), r$(tot.despesasCentavos), r$(tot.saldoCaixaCentavos)]}
+          total={[b.total, '', r$(tot.realizadoCentavos), r$(tot.vendidoCentavos), r$(tot.recebidoCentavos), r$(tot.despesasCentavos), r$(tot.saldoCaixaCentavos), r$(resultadoDe(tot))]}
         />
       </Secao>
 
@@ -85,9 +102,10 @@ function Conteudo({ balanco, nomeFisio, cor }: DadosBalancoPdf & { cor: string }
               { titulo: f.colFaltas, largura: 1.4, direita: true, valor: (x) => String(x.faltasCobradas) },
               { titulo: f.colFaturado, largura: 2, direita: true, valor: (x) => r$(x.faturamentoCentavos) },
               { titulo: f.colComissao, largura: 2, direita: true, valor: (x) => r$(x.comissaoCentavos) },
+              { titulo: c.colPagaPeriodo, largura: 2, direita: true, valor: (x) => r$(x.comissaoPagaCentavos ?? 0) },
             ]}
             linhas={tot.porFisio}
-            total={[p.total, String(tot.sessoesRealizadas), String(tot.faltasCobradas), r$(tot.realizadoCentavos), r$(tot.comissoesCentavos)]}
+            total={[p.total, String(tot.sessoesRealizadas), String(tot.faltasCobradas), r$(tot.realizadoCentavos), r$(tot.comissoesCentavos), r$(tot.comissoesPagasCentavos ?? 0)]}
           />
         )}
       </Secao>

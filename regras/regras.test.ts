@@ -399,6 +399,35 @@ describe('financeiro', () => {
     await assertSucceeds(deleteDoc(doc(ana, `${C}/fechamentos/2026-11`)))
     await assertSucceeds(deleteDoc(doc(ana, `${C}/despesas/d1`)))
   })
+
+  it('pagamentos de comissão: só a dona lança; o fisio vê só os próprios; mês fechado trava', async () => {
+    const ana = fs(env.authenticatedContext('ana'))
+    const lote = writeBatch(ana)
+    for (const uid of ['carla', 'dani']) {
+      lote.set(doc(ana, `${C}/membros/${uid}`), { papel: 'fisio', nome: uid, email: `${uid}@teste.com`, comissaoPct: 40, ativo: true, criadoEm: serverTimestamp() })
+      lote.set(doc(ana, `usuarios/${uid}`), { clinicaId: 'clinica-a', nome: uid, email: `${uid}@teste.com`, criadoEm: serverTimestamp() })
+    }
+    await lote.commit()
+    const pc = (extra: Record<string, unknown> = {}) => ({ fisioId: 'carla', data: '2026-11-30', valorCentavos: 40_800, obs: '', criadoPor: 'ana', criadoEm: serverTimestamp(), ...extra })
+
+    await assertSucceeds(setDoc(doc(ana, `${C}/pagamentosComissao/pc1`), pc()))
+    await assertSucceeds(setDoc(doc(ana, `${C}/pagamentosComissao/pc2`), pc({ fisioId: 'dani' })))
+    await assertFails(setDoc(doc(ana, `${C}/pagamentosComissao/x`), pc({ valorCentavos: 0 })))
+    await assertFails(setDoc(doc(ana, `${C}/pagamentosComissao/x`), pc({ extra: 1 })))
+    await assertFails(updateDoc(doc(ana, `${C}/pagamentosComissao/pc1`), { valorCentavos: 1 }))
+
+    const carla = fs(env.authenticatedContext('carla'))
+    await assertSucceeds(getDoc(doc(carla, `${C}/pagamentosComissao/pc1`)))
+    await assertFails(getDoc(doc(carla, `${C}/pagamentosComissao/pc2`)))
+    await assertFails(setDoc(doc(carla, `${C}/pagamentosComissao/x`), pc({ criadoPor: 'carla' })))
+    await assertFails(getDoc(doc(fs(env.authenticatedContext('bruno')), `${C}/pagamentosComissao/pc1`)))
+
+    await setDoc(doc(ana, `${C}/fechamentos/2026-11`), fechamento('2026-11'))
+    await assertFails(setDoc(doc(ana, `${C}/pagamentosComissao/pc3`), pc({ data: '2026-11-15' })))
+    await assertFails(deleteDoc(doc(ana, `${C}/pagamentosComissao/pc1`)))
+    await assertSucceeds(setDoc(doc(ana, `${C}/pagamentosComissao/pc4`), pc({ data: '2026-12-05' })))
+    await assertSucceeds(deleteDoc(doc(ana, `${C}/pagamentosComissao/pc4`)))
+  })
 })
 
 describe('logo (arquivos)', () => {

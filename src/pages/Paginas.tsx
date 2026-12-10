@@ -5,6 +5,7 @@ import type { Membro } from '../clinica/tipos'
 import { BotaoPdf } from '../components/BotaoPdf'
 import { Alerta, Carregando } from '../components/form'
 import { Cartao, TituloPagina } from '../components/ui'
+import { resultadoDe } from '../domain/financeiro/relatorioMensal'
 import { formatarReais } from '../domain/financeiro/dinheiro'
 import { caminhoFechamentos, type FechamentoDoc } from '../financeiro/servicoFinanceiro'
 import { localeAtual, useT } from '../i18n'
@@ -48,6 +49,7 @@ export function Relatorios() {
                   <th className="px-3 py-3 text-right font-medium">{r.despesas}</th>
                   <th className="px-3 py-3 text-right font-medium">{r.saldoCaixa}</th>
                   <th className="px-3 py-3 text-right font-medium">{r.comissoes}</th>
+                  <th className="px-3 py-3 text-right font-medium">{t.comissoes.colResultado}</th>
                   <th className="px-3 py-3" aria-label={r.abrir} />
                 </tr>
               </thead>
@@ -69,6 +71,7 @@ export function Relatorios() {
                     <td className="px-3 py-3 text-right tabular-nums">{formatarReais(f.resumo.despesasCentavos)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{formatarReais(f.resumo.saldoCaixaCentavos)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{formatarReais(f.resumo.comissoesCentavos)}</td>
+                    <td className="px-3 py-3 text-right font-medium tabular-nums">{formatarReais(resultadoDe(f.resumo))}</td>
                     <td className="px-3 py-3">
                       <div className="flex items-center justify-end">
                         <BotaoPdf

@@ -1,7 +1,7 @@
 // Balanço financeiro de vários meses (trimestre, semestre ou ano).
 // Soma os relatórios mensais: o mês fechado entra com o valor consolidado,
 // o mês aberto entra com o cálculo ao vivo, e o mês que ainda não começou fica de fora.
-import type { RelatorioMensal, ResumoFisio } from './relatorioMensal'
+import { comissoesPagasDe, resultadoDe, type RelatorioMensal, type ResumoFisio } from './relatorioMensal'
 
 export type TipoPeriodo = 'mes' | 'trimestre' | 'semestre' | 'ano'
 export const TIPOS_PERIODO: TipoPeriodo[] = ['mes', 'trimestre', 'semestre', 'ano']
@@ -101,6 +101,7 @@ export function somarRelatorios(rels: RelatorioMensal[]): Omit<RelatorioMensal, 
       a.faltasCobradas += f.faltasCobradas
       a.faturamentoCentavos += f.faturamentoCentavos
       a.comissaoCentavos += f.comissaoCentavos
+      if (f.comissaoPagaCentavos) a.comissaoPagaCentavos = (a.comissaoPagaCentavos ?? 0) + f.comissaoPagaCentavos
       fisios.set(f.fisioId, a)
     }
     for (const c of r.despesasPorCategoria) categorias.set(c.categoria, (categorias.get(c.categoria) ?? 0) + c.valorCentavos)
@@ -108,6 +109,7 @@ export function somarRelatorios(rels: RelatorioMensal[]): Omit<RelatorioMensal, 
 
   const recebidoCentavos = soma((r) => r.recebidoCentavos)
   const despesasCentavos = soma((r) => r.despesasCentavos)
+  const comissoesPagasCentavos = soma(comissoesPagasDe)
   return {
     vendidoCentavos: soma((r) => r.vendidoCentavos),
     realizadoCentavos: soma((r) => r.realizadoCentavos),
@@ -117,9 +119,11 @@ export function somarRelatorios(rels: RelatorioMensal[]): Omit<RelatorioMensal, 
     despesasCentavos,
     despesasFixasCentavos: soma(fixas),
     despesasVariaveisCentavos: soma(variaveis),
-    saldoCaixaCentavos: recebidoCentavos - despesasCentavos,
+    saldoCaixaCentavos: recebidoCentavos - despesasCentavos - comissoesPagasCentavos,
     aReceberCentavos: rels.length ? rels[rels.length - 1].aReceberCentavos : 0,
     comissoesCentavos: soma((r) => r.comissoesCentavos),
+    comissoesPagasCentavos,
+    resultadoCentavos: soma(resultadoDe),
     avulsasSemValor: soma((r) => r.avulsasSemValor),
     porFisio: [...fisios.values()].sort((a, b) => b.faturamentoCentavos - a.faturamentoCentavos),
     despesasPorCategoria: [...categorias].map(([categoria, valorCentavos]) => ({ categoria, valorCentavos })).sort((a, b) => b.valorCentavos - a.valorCentavos),

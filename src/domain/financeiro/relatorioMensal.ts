@@ -1,7 +1,7 @@
 import { aplicarPercentual } from './dinheiro'
 import { consomeSessao, mesDe, totalPago } from './sessoes'
 import { despesasFixasDoMes, type DespesaFixa } from './despesasFixas'
-import type { Despesa, Pacote, Pagamento, Sessao } from './tipos'
+import type { Despesa, Pacote, Pagamento, PagamentoComissao, Sessao } from './tipos'
 
 export interface ResumoFisio {
   fisioId: string
@@ -9,6 +9,8 @@ export interface ResumoFisio {
   faltasCobradas: number
   faturamentoCentavos: number
   comissaoCentavos: number
+  /** Comissão paga a este fisio no mês (pode ser de meses anteriores). */
+  comissaoPagaCentavos?: number
 }
 
 export interface RelatorioMensal {
@@ -24,11 +26,16 @@ export interface RelatorioMensal {
   despesasCentavos: number
   despesasFixasCentavos: number
   despesasVariaveisCentavos: number
-  /** Recebido − despesas. */
+  /** Recebido − despesas − comissões pagas no mês. */
   saldoCaixaCentavos: number
   /** Total ainda não pago dos pacotes vendidos até o fim do mês. */
   aReceberCentavos: number
+  /** Comissões geradas pelas sessões do mês (conta própria, não entram nas despesas). */
   comissoesCentavos: number
+  /** Comissões pagas aos fisios no mês. Ausente em fechamentos antigos (= 0). */
+  comissoesPagasCentavos?: number
+  /** Resultado da clínica: realizado − comissões geradas − despesas. Ausente em fechamentos antigos. */
+  resultadoCentavos?: number
   /** Sessões avulsas realizadas/cobradas no mês sem valor definido (para conferir). */
   avulsasSemValor: number
   porFisio: ResumoFisio[]
@@ -43,7 +50,7 @@ export function ultimoDiaDoMes(mes: string): string {
 
 export function gerarRelatorioMensal(
   mes: string,
-  dados: { pacotes: Pacote[]; pagamentos: Pagamento[]; sessoes: Sessao[]; despesas: Despesa[]; despesasFixas?: DespesaFixa[] },
+  dados: { pacotes: Pacote[]; pagamentos: Pagamento[]; sessoes: Sessao[]; despesas: Despesa[]; despesasFixas?: DespesaFixa[]; pagamentosComissao?: PagamentoComissao[] },
 ): RelatorioMensal {
   const { pacotes, pagamentos, sessoes, despesas } = dados
   const fimDoMes = ultimoDiaDoMes(mes)
@@ -79,7 +86,15 @@ export function gerarRelatorioMensal(
     r.comissaoCentavos += aplicarPercentual(sessao.valorSessaoCentavos, sessao.comissaoPct)
     porFisioMapa.set(sessao.fisioId, r)
   }
+  const pagasDoMes = (dados.pagamentosComissao ?? []).filter((p) => mesDe(p.data) === mes)
+  for (const p of pagasDoMes) {
+    const r = porFisioMapa.get(p.fisioId) ?? { fisioId: p.fisioId, sessoesRealizadas: 0, faltasCobradas: 0, faturamentoCentavos: 0, comissaoCentavos: 0 }
+    r.comissaoPagaCentavos = (r.comissaoPagaCentavos ?? 0) + p.valorCentavos
+    porFisioMapa.set(p.fisioId, r)
+  }
   const porFisio = [...porFisioMapa.values()].sort((a, b) => b.faturamentoCentavos - a.faturamentoCentavos)
+  const comissoesCentavos = porFisio.reduce((s, f) => s + f.comissaoCentavos, 0)
+  const comissoesPagasCentavos = pagasDoMes.reduce((s, p) => s + p.valorCentavos, 0)
 
   return {
     mes,
@@ -91,11 +106,49 @@ export function gerarRelatorioMensal(
     despesasCentavos,
     despesasFixasCentavos,
     despesasVariaveisCentavos,
-    saldoCaixaCentavos: recebidoCentavos - despesasCentavos,
+    saldoCaixaCentavos: recebidoCentavos - despesasCentavos - comissoesPagasCentavos,
     aReceberCentavos,
-    comissoesCentavos: porFisio.reduce((s, f) => s + f.comissaoCentavos, 0),
+    comissoesCentavos,
+    comissoesPagasCentavos,
+    resultadoCentavos: realizadoCentavos - comissoesCentavos - despesasCentavos,
     avulsasSemValor,
     porFisio,
     despesasPorCategoria,
   }
+}
+
+/** Comissões pagas no mês (fechamentos antigos não tinham o campo: nada pago). */
+export const comissoesPagasDe = (r: Pick<RelatorioMensal, 'comissoesPagasCentavos'>) => r.comissoesPagasCentavos ?? 0
+
+/** Resultado da clínica: realizado − comissões geradas − despesas (calculado se o fechamento for antigo). */
+export const resultadoDe = (r: Pick<RelatorioMensal, 'resultadoCentavos' | 'realizadoCentavos' | 'comissoesCentavos' | 'despesasCentavos'>) =>
+  r.resultadoCentavos ?? r.realizadoCentavos - r.comissoesCentavos - r.despesasCentavos
+
+export interface ContaComissaoFisio {
+  fisioId: string
+  geradaCentavos: number
+  pagaCentavos: number
+  /** Gerada − paga (negativo = pago adiantado). */
+  aPagarCentavos: number
+}
+
+/**
+ * Conta corrente das comissões até uma data (inclusive): tudo o que as sessões geraram
+ * menos tudo o que já foi pago, por fisio.
+ */
+export function contaComissoes(sessoes: Sessao[], pagamentos: PagamentoComissao[], ate: string): ContaComissaoFisio[] {
+  const mapa = new Map<string, ContaComissaoFisio>()
+  const de = (fisioId: string) => {
+    const c = mapa.get(fisioId) ?? { fisioId, geradaCentavos: 0, pagaCentavos: 0, aPagarCentavos: 0 }
+    mapa.set(fisioId, c)
+    return c
+  }
+  for (const s of sessoes) {
+    if (s.inicio.slice(0, 10) > ate || !consomeSessao(s.status)) continue
+    const valor = aplicarPercentual(s.valorSessaoCentavos, s.comissaoPct)
+    if (valor) de(s.fisioId).geradaCentavos += valor
+  }
+  for (const p of pagamentos) if (p.data <= ate) de(p.fisioId).pagaCentavos += p.valorCentavos
+  for (const c of mapa.values()) c.aPagarCentavos = c.geradaCentavos - c.pagaCentavos
+  return [...mapa.values()].sort((a, b) => b.aPagarCentavos - a.aPagarCentavos)
 }

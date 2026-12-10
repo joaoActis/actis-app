@@ -9,6 +9,7 @@ export const caminhoPacotes = (cid: string) => `clinicas/${cid}/pacotes`
 export const caminhoPagamentos = (cid: string) => `clinicas/${cid}/pagamentos`
 export const caminhoDespesas = (cid: string) => `clinicas/${cid}/despesas`
 export const caminhoFechamentos = (cid: string) => `clinicas/${cid}/fechamentos`
+export const caminhoPagamentosComissao = (cid: string) => `clinicas/${cid}/pagamentosComissao`
 
 // ── Documentos como estão no banco ──
 export interface PacoteDoc {
@@ -161,6 +162,23 @@ export async function encerrarDespesaFixa(cid: string, fixa: DespesaFixa, aParti
   const fim = mesAnterior(aPartirDe)
   if (fim < fixa.inicioMes) await deleteDoc(doc(db, caminhoDespesasFixas(cid), fixa.id))
   else await updateDoc(doc(db, caminhoDespesasFixas(cid), fixa.id), { fimMes: fim, atualizadoEm: serverTimestamp() })
+}
+
+// ── Comissões pagas (conta própria, fora das despesas) ──
+export interface PagamentoComissaoDoc {
+  id: string
+  fisioId: string
+  data: string
+  valorCentavos: number
+  obs: string
+}
+
+export async function registrarPagamentoComissao(cid: string, uid: string, p: Omit<PagamentoComissaoDoc, 'id'>) {
+  await setDoc(doc(collection(db, caminhoPagamentosComissao(cid))), { ...p, obs: p.obs.trim(), criadoPor: uid, criadoEm: serverTimestamp() })
+}
+
+export async function excluirPagamentoComissao(cid: string, id: string) {
+  await deleteDoc(doc(db, caminhoPagamentosComissao(cid), id))
 }
 
 // ── Fechamento ──

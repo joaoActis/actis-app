@@ -12,10 +12,20 @@ import { adicionarMeses } from '../../domain/agenda/datas'
 import { fixaAtivaNoMes } from '../../domain/financeiro/despesasFixas'
 import { formatarReais } from '../../domain/financeiro/dinheiro'
 import { dataDeFechamento, proximoMes } from '../../domain/financeiro/fechamento'
-import { gerarRelatorioMensal, type RelatorioMensal } from '../../domain/financeiro/relatorioMensal'
+import { contaComissoes, gerarRelatorioMensal, resultadoDe, ultimoDiaDoMes, type RelatorioMensal } from '../../domain/financeiro/relatorioMensal'
 import { mesDe } from '../../domain/financeiro/sessoes'
 import { CATEGORIAS_DESPESA } from '../../domain/financeiro/tipos'
-import { paraPacote, paraPagamento, paraSessao, useDespesasFixas, useTodosPacotes, useTodosPagamentos } from '../../financeiro/hooks'
+import {
+  paraPacote,
+  paraPagamento,
+  paraPagamentoComissao,
+  paraSessao,
+  useDespesasFixas,
+  usePagamentosComissao,
+  useSessoesQueGeramComissao,
+  useTodosPacotes,
+  useTodosPagamentos,
+} from '../../financeiro/hooks'
 import {
   alterarDespesaFixa,
   caminhoDespesas,
@@ -31,6 +41,7 @@ import {
   type FechamentoDoc,
 } from '../../financeiro/servicoFinanceiro'
 import { BalancoPeriodo, SeletorVisao, useVisaoFinanceiro } from './BalancoPeriodo'
+import { CartaoComissoesMes, CartaoResultado } from './Comissoes'
 import { localeAtual, t as textos, useT } from '../../i18n'
 import { formatarData, formatarMesAno, hoje } from '../../lib/datas'
 import { useColecao, useConsulta, useDocumento } from '../../lib/useFirestore'
@@ -76,19 +87,24 @@ function FinanceiroDono() {
   const { dados: membros } = useColecao<Membro & { id: string }>(`clinicas/${clinica.id}/membros`, 'nome')
   const { dados: fechamento, carregando: c5 } = useDocumento<FechamentoDoc>(`${caminhoFechamentos(clinica.id)}/${mes}`)
   const { dados: fixas, carregando: c6 } = useDespesasFixas(clinica.id)
+  const { dados: pagComissao, carregando: c7 } = usePagamentosComissao(clinica.id)
+  const { dados: sessoesComissao, carregando: carregandoConta } = useSessoesQueGeramComissao(clinica.id)
   const [despesaEditada, setDespesaEditada] = useState<DespesaDoc | 'nova' | null>(null)
   const [fixaEditada, setFixaEditada] = useState<{ fixa: DespesaFixaDoc; modo: 'editar' | 'encerrar' } | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
 
-  const carregando = c1 || c2 || c3 || c4 || c5 || c6
+  const carregando = c1 || c2 || c3 || c4 || c5 || c6 || c7
   const aoVivo = gerarRelatorioMensal(mes, {
     pacotes: pacotes.map(paraPacote),
     pagamentos: pagamentos.map(paraPagamento),
     despesas,
     despesasFixas: fixas,
     sessoes: sessoes.map(paraSessao),
+    pagamentosComissao: pagComissao.map(paraPagamentoComissao),
   })
+  const conta = contaComissoes(sessoesComissao.map(paraSessao), pagComissao.map(paraPagamentoComissao), ultimoDiaDoMes(mes))
+  const comissoesPagasMes = pagComissao.filter((p) => mesDe(p.data) === mes)
   const rel: RelatorioMensal = fechamento?.resumo ?? aoVivo
   const fechado = !!fechamento
   const fixasDoMes = fixas.filter((x) => fixaAtivaNoMes(x, mes)).sort((a, b) => a.diaVencimento - b.diaVencimento)
@@ -153,7 +169,7 @@ function FinanceiroDono() {
                 nomeFisio,
                 fechado,
                 fechadoEm: fechamento?.fechadoEm ? fechamento.fechadoEm.toDate().toLocaleDateString(localeAtual()) : null,
-                detalhes: { fixas, variaveis: despesas, pacotes: vendidosMes, pagamentos: recebidosMes },
+                detalhes: { fixas, variaveis: despesas, pacotes: vendidosMes, pagamentos: recebidosMes, comissoesPagas: comissoesPagasMes },
               })
             }}
           />
@@ -201,42 +217,10 @@ function FinanceiroDono() {
             <Indicador rotulo={f.despesas} valor={formatarReais(rel.despesasCentavos)} detalhe={f.despesasDetalhe(formatarReais(totalFixas), formatarReais(totalVariaveis))} />
             <Indicador rotulo={f.saldoCaixa} valor={formatarReais(rel.saldoCaixaCentavos)} detalhe={f.saldoCaixaDetalhe} />
           </div>
+          <CartaoResultado realizado={rel.realizadoCentavos} comissoes={rel.comissoesCentavos} despesas={rel.despesasCentavos} resultado={resultadoDe(rel)} />
 
           <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <Cartao>
-              <h2 className="font-semibold">{f.comissoes}</h2>
-              {rel.porFisio.length === 0 ? (
-                <p className="mt-2 text-sm text-slate-500">{f.semComissoes}</p>
-              ) : (
-                <div className="mt-2 overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="text-left text-xs text-slate-500">
-                      <tr>
-                        <th className="py-2 pr-3 font-medium">{f.colFisio}</th>
-                        <th className="py-2 pr-3 text-right font-medium">{f.colSessoes}</th>
-                        <th className="py-2 pr-3 text-right font-medium">{f.colFaltas}</th>
-                        <th className="py-2 pr-3 text-right font-medium">{f.colFaturado}</th>
-                        <th className="py-2 text-right font-medium">{f.colComissao}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rel.porFisio.map((p) => (
-                        <tr key={p.fisioId} className="border-t border-slate-100">
-                          <td className="py-2 pr-3">{nomeFisio(p.fisioId)}</td>
-                          <td className="py-2 pr-3 text-right tabular-nums">{p.sessoesRealizadas}</td>
-                          <td className="py-2 pr-3 text-right tabular-nums">{p.faltasCobradas}</td>
-                          <td className="py-2 pr-3 text-right tabular-nums">{formatarReais(p.faturamentoCentavos)}</td>
-                          <td className="py-2 text-right font-medium tabular-nums">{formatarReais(p.comissaoCentavos)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              <p className="mt-3 text-xs text-slate-500">
-                {f.comissaoNota} <Link to="/configuracoes" className="underline">{t.comum.nav.ajustes}</Link> {f.comissaoNota2}
-              </p>
-            </Cartao>
+            <CartaoComissoesMes mes={mes} porFisio={rel.porFisio} conta={carregandoConta ? null : conta} pagamentosMes={comissoesPagasMes} fechado={fechado} nomeFisio={nomeFisio} />
 
             <Cartao className="lg:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2">

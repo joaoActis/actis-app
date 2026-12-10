@@ -23,11 +23,12 @@ import {
 } from '../../domain/financeiro/balancoPeriodo'
 import { formatarReais } from '../../domain/financeiro/dinheiro'
 import { proximoMes } from '../../domain/financeiro/fechamento'
-import { gerarRelatorioMensal } from '../../domain/financeiro/relatorioMensal'
-import { paraPacote, paraPagamento, paraSessao, useDespesasFixas, useTodosPacotes, useTodosPagamentos } from '../../financeiro/hooks'
+import { gerarRelatorioMensal, resultadoDe } from '../../domain/financeiro/relatorioMensal'
+import { paraPacote, paraPagamento, paraPagamentoComissao, paraSessao, useDespesasFixas, usePagamentosComissao, useTodosPacotes, useTodosPagamentos } from '../../financeiro/hooks'
 import { caminhoDespesas, caminhoFechamentos, type DespesaDoc, type FechamentoDoc } from '../../financeiro/servicoFinanceiro'
 import { localeAtual, t as textos, useT } from '../../i18n'
 import { formatarMesAno, hoje } from '../../lib/datas'
+import { CartaoResultado } from './Comissoes'
 import { useColecao, useConsulta } from '../../lib/useFirestore'
 
 const AZUL = '#257de0'
@@ -98,10 +99,11 @@ export function BalancoPeriodo({ tipo }: { tipo: Exclude<TipoPeriodo, 'mes'> }) 
   const { dados: sessoes, carregando: c4 } = useSessoesPeriodo(clinica.id, ini, fim)
   const { dados: fechamentos, carregando: c5 } = useColecao<FechamentoDoc>(caminhoFechamentos(clinica.id), 'mes')
   const { dados: fixas, carregando: c6 } = useDespesasFixas(clinica.id)
+  const { dados: pagComissao, carregando: c7 } = usePagamentosComissao(clinica.id)
   const { dados: membros } = useColecao<Membro & { id: string }>(`clinicas/${clinica.id}/membros`, 'nome')
-  const carregando = c1 || c2 || c3 || c4 || c5 || c6
+  const carregando = c1 || c2 || c3 || c4 || c5 || c6 || c7
 
-  const dados = { pacotes: pacotes.map(paraPacote), pagamentos: pagamentos.map(paraPagamento), despesas, despesasFixas: fixas, sessoes: sessoes.map(paraSessao) }
+  const dados = { pacotes: pacotes.map(paraPacote), pagamentos: pagamentos.map(paraPagamento), despesas, despesasFixas: fixas, sessoes: sessoes.map(paraSessao), pagamentosComissao: pagComissao.map(paraPagamentoComissao) }
   const balanco = gerarBalancoPeriodo(periodo, mesAtual, (mes) => {
     const fech = fechamentos.find((x) => x.id === mes)
     return fech?.resumo ? { rel: fech.resumo, fechado: true } : { rel: gerarRelatorioMensal(mes, dados), fechado: false }
@@ -162,6 +164,7 @@ export function BalancoPeriodo({ tipo }: { tipo: Exclude<TipoPeriodo, 'mes'> }) 
             <Indicador rotulo={f.despesas} valor={formatarReais(tot.despesasCentavos)} detalhe={f.despesasDetalhe(formatarReais(tot.despesasFixasCentavos), formatarReais(tot.despesasVariaveisCentavos))} />
             <Indicador rotulo={f.saldoCaixa} valor={formatarReais(tot.saldoCaixaCentavos)} detalhe={f.saldoCaixaDetalhe} />
           </div>
+          <CartaoResultado realizado={tot.realizadoCentavos} comissoes={tot.comissoesCentavos} despesas={tot.despesasCentavos} resultado={resultadoDe(tot)} periodo />
 
           <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
             <GraficoMeses meses={balanco.meses} />
@@ -180,7 +183,8 @@ export function BalancoPeriodo({ tipo }: { tipo: Exclude<TipoPeriodo, 'mes'> }) 
                         <th className="py-2 pr-3 text-right font-medium">{f.colSessoes}</th>
                         <th className="py-2 pr-3 text-right font-medium">{f.colFaltas}</th>
                         <th className="py-2 pr-3 text-right font-medium">{f.colFaturado}</th>
-                        <th className="py-2 text-right font-medium">{f.colComissao}</th>
+                        <th className="py-2 pr-3 text-right font-medium">{f.colComissao}</th>
+                        <th className="py-2 text-right font-medium">{t.comissoes.colPagaPeriodo}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -190,7 +194,8 @@ export function BalancoPeriodo({ tipo }: { tipo: Exclude<TipoPeriodo, 'mes'> }) 
                           <td className="py-2 pr-3 text-right tabular-nums">{p.sessoesRealizadas}</td>
                           <td className="py-2 pr-3 text-right tabular-nums">{p.faltasCobradas}</td>
                           <td className="py-2 pr-3 text-right tabular-nums">{formatarReais(p.faturamentoCentavos)}</td>
-                          <td className="py-2 text-right font-medium tabular-nums">{formatarReais(p.comissaoCentavos)}</td>
+                          <td className="py-2 pr-3 text-right font-medium tabular-nums">{formatarReais(p.comissaoCentavos)}</td>
+                          <td className="py-2 text-right tabular-nums">{formatarReais(p.comissaoPagaCentavos ?? 0)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -310,7 +315,8 @@ function GraficoMeses({ meses }: { meses: MesDoBalanco[] }) {
 }
 
 function TabelaMeses({ meses, total }: { meses: MesDoBalanco[]; total: ReturnType<typeof gerarBalancoPeriodo>['total'] }) {
-  const b = useT().balanco
+  const t = useT()
+  const b = t.balanco
   const r$ = formatarReais
   return (
     <Cartao className="lg:col-span-2">
@@ -324,7 +330,8 @@ function TabelaMeses({ meses, total }: { meses: MesDoBalanco[]; total: ReturnTyp
               <th className="py-2 pr-3 text-right font-medium">{b.vendido}</th>
               <th className="py-2 pr-3 text-right font-medium">{b.recebido}</th>
               <th className="py-2 pr-3 text-right font-medium">{b.despesas}</th>
-              <th className="py-2 text-right font-medium">{b.saldo}</th>
+              <th className="py-2 pr-3 text-right font-medium">{b.saldo}</th>
+              <th className="py-2 text-right font-medium">{t.comissoes.colResultado}</th>
             </tr>
           </thead>
           <tbody>
@@ -342,10 +349,11 @@ function TabelaMeses({ meses, total }: { meses: MesDoBalanco[]; total: ReturnTyp
                     <td className="py-2 pr-3 text-right tabular-nums">{r$(rel.vendidoCentavos)}</td>
                     <td className="py-2 pr-3 text-right tabular-nums">{r$(rel.recebidoCentavos)}</td>
                     <td className="py-2 pr-3 text-right tabular-nums">{r$(rel.despesasCentavos)}</td>
-                    <td className={clsx('py-2 text-right tabular-nums', rel.saldoCaixaCentavos < 0 && 'text-red-700')}>{r$(rel.saldoCaixaCentavos)}</td>
+                    <td className={clsx('py-2 pr-3 text-right tabular-nums', rel.saldoCaixaCentavos < 0 && 'text-red-700')}>{r$(rel.saldoCaixaCentavos)}</td>
+                    <td className={clsx('py-2 text-right font-medium tabular-nums', resultadoDe(rel) < 0 && 'text-red-700')}>{r$(resultadoDe(rel))}</td>
                   </>
                 ) : (
-                  <td colSpan={5} className="py-2 text-right text-xs">{b.futuro}</td>
+                  <td colSpan={6} className="py-2 text-right text-xs">{b.futuro}</td>
                 )}
               </tr>
             ))}
@@ -357,7 +365,8 @@ function TabelaMeses({ meses, total }: { meses: MesDoBalanco[]; total: ReturnTyp
               <td className="py-2 pr-3 text-right tabular-nums">{r$(total.vendidoCentavos)}</td>
               <td className="py-2 pr-3 text-right tabular-nums">{r$(total.recebidoCentavos)}</td>
               <td className="py-2 pr-3 text-right tabular-nums">{r$(total.despesasCentavos)}</td>
-              <td className={clsx('py-2 text-right tabular-nums', total.saldoCaixaCentavos < 0 && 'text-red-700')}>{r$(total.saldoCaixaCentavos)}</td>
+              <td className={clsx('py-2 pr-3 text-right tabular-nums', total.saldoCaixaCentavos < 0 && 'text-red-700')}>{r$(total.saldoCaixaCentavos)}</td>
+              <td className={clsx('py-2 text-right tabular-nums', resultadoDe(total) < 0 && 'text-red-700')}>{r$(resultadoDe(total))}</td>
             </tr>
           </tfoot>
         </table>

@@ -23,6 +23,14 @@ export interface Pagamento {
   valorCentavos: number
 }
 
+/** Comissão paga a um fisio (sai do caixa; fica numa conta própria, fora das despesas). */
+export interface PagamentoComissao {
+  id: string
+  fisioId: string
+  data: string // AAAA-MM-DD
+  valorCentavos: number
+}
+
 export interface Pacote {
   id: string
   pacienteId: string

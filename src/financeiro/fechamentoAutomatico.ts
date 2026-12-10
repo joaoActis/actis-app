@@ -7,17 +7,19 @@ import { dataDeFechamento, mesAnterior, proximoMes } from '../domain/financeiro/
 import { gerarRelatorioMensal } from '../domain/financeiro/relatorioMensal'
 import { db } from '../lib/firebase'
 import { hoje } from '../lib/datas'
-import { paraPacote, paraPagamento, paraSessao } from './hooks'
+import { paraPacote, paraPagamento, paraPagamentoComissao, paraSessao } from './hooks'
 import {
   caminhoDespesas,
   caminhoDespesasFixas,
   caminhoFechamentos,
   caminhoPacotes,
   caminhoPagamentos,
+  caminhoPagamentosComissao,
   fecharMes,
   type DespesaDoc,
   type DespesaFixaDoc,
   type PacoteDoc,
+  type PagamentoComissaoDoc,
   type PagamentoDoc,
 } from './servicoFinanceiro'
 
@@ -25,12 +27,13 @@ import {
 export async function calcularRelatorio(cid: string, mes: string) {
   const ini = `${mes}-01`
   const fim = `${proximoMes(mes)}-01`
-  const [pacotes, pagamentos, fixas, despesas, sessoes] = await Promise.all([
+  const [pacotes, pagamentos, fixas, despesas, sessoes, comissoesPagas] = await Promise.all([
     getDocs(collection(db, caminhoPacotes(cid))),
     getDocs(collection(db, caminhoPagamentos(cid))),
     getDocs(collection(db, caminhoDespesasFixas(cid))),
     getDocs(query(collection(db, caminhoDespesas(cid)), where('data', '>=', ini), where('data', '<', fim))),
     getDocs(query(collection(db, caminhoSessoes(cid)), where('inicio', '>=', ini), where('inicio', '<', fim))),
+    getDocs(query(collection(db, caminhoPagamentosComissao(cid)), where('data', '>=', ini), where('data', '<', fim))),
   ])
   const ler = <T,>(s: typeof pacotes) => s.docs.map((d) => ({ id: d.id, ...d.data() }) as T)
   return gerarRelatorioMensal(mes, {
@@ -39,6 +42,7 @@ export async function calcularRelatorio(cid: string, mes: string) {
     despesas: ler<DespesaDoc>(despesas),
     despesasFixas: ler<DespesaFixaDoc>(fixas),
     sessoes: ler<SessaoAgenda>(sessoes).map(paraSessao),
+    pagamentosComissao: ler<PagamentoComissaoDoc>(comissoesPagas).map(paraPagamentoComissao),
   })
 }
 
