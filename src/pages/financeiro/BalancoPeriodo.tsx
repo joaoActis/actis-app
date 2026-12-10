@@ -171,7 +171,7 @@ export function BalancoPeriodo({ tipo }: { tipo: Exclude<TipoPeriodo, 'mes'> }) 
           <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
             <GraficoMeses meses={balanco.meses} />
             <TabelaMeses meses={balanco.meses} total={tot} />
-            <CartaoExtrato key={ini} pagamentos={pagamentos.filter((p) => p.data >= ini && p.data < fim)} pacotes={pacotes} />
+            <CartaoExtrato key={ini} pagamentos={pagamentos.filter((p) => p.data >= ini && p.data < fim)} sessoes={sessoes} pacotes={pacotes} />
 
             <Cartao>
               <h2 className="font-semibold">{b.comissoes}</h2>

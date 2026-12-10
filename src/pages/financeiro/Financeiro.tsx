@@ -222,7 +222,7 @@ function FinanceiroDono() {
           <CartaoResultado realizado={rel.realizadoCentavos} comissoes={rel.comissoesCentavos} despesas={rel.despesasCentavos} resultado={resultadoDe(rel)} />
 
           <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <CartaoExtrato key={mes} pagamentos={recebidosMes} pacotes={pacotes} />
+            <CartaoExtrato key={mes} pagamentos={recebidosMes} sessoes={sessoes} pacotes={pacotes} faturamentoRegistrado={fechado ? rel.realizadoCentavos : undefined} />
             <CartaoComissoesMes mes={mes} porFisio={rel.porFisio} conta={carregandoConta ? null : conta} pagamentosMes={comissoesPagasMes} fechado={fechado} nomeFisio={nomeFisio} />
 
             <Cartao className="lg:col-span-2">
