@@ -124,7 +124,7 @@ export async function baixarPdfSessao(d: DadosBase & { sessao: SessaoAgenda }) {
       </Secao>
       {s.observacoes?.trim() && (
         <Secao titulo={p.observacoes} cor={marca.cor}>
-          <Text style={{ lineHeight: 1.35 }}>{limpar(s.observacoes.trim())}</Text>
+          <Text>{limpar(s.observacoes.trim())}</Text>
         </Secao>
       )}
       <Assinatura nome={d.responsavel.nome} registro={d.responsavel.registro} />
@@ -193,7 +193,7 @@ export async function baixarPlanejamento(d: DadosBase & { planejamento: Planejam
             <View key={f.id} wrap={false} style={{ marginBottom: 8, paddingLeft: 8, borderLeftWidth: 2, borderLeftColor: f === atual ? marca.cor : LINHA }}>
               <Text style={estilos.negrito}>{limpar(`${i + 1}. ${f.nome}`)}</Text>
               <Text style={[estilos.pequeno, { marginBottom: 2 }]}>{pa.intervalo(formatarData(f.inicio), formatarData(f.fim))}</Text>
-              {f.objetivos?.trim() && <Text style={{ lineHeight: 1.35 }}>{limpar(f.objetivos.trim())}</Text>}
+              {f.objetivos?.trim() && <Text>{limpar(f.objetivos.trim())}</Text>}
             </View>
           ))}
         </Secao>

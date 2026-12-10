@@ -178,10 +178,15 @@ export function Campos({ itens, colunas = 3 }: { itens: [string, string | number
 /** Texto longo com rótulo (anamnese, metas…). */
 export function Paragrafo({ rotulo, texto }: { rotulo: string; texto: string | null | undefined }) {
   if (!texto?.trim()) return null
+  // Subtítulo em negrito e escuro; o texto fica recuado ao lado de um fio cinza, para cada bloco se separar do outro.
   return (
-    <View style={{ marginBottom: 6 }}>
-      <Text style={estilos.rotulo}>{rotulo}</Text>
-      <Text style={{ lineHeight: 1.35 }}>{limpar(texto.trim())}</Text>
+    <View style={{ marginBottom: 10 }}>
+      <Text style={{ fontSize: 9, fontWeight: 700, color: TINTA, marginBottom: 3 }} minPresenceAhead={24}>
+        {rotulo}
+      </Text>
+      <View style={{ borderLeftWidth: 1.5, borderLeftColor: LINHA, paddingLeft: 7 }}>
+        <Text style={{ color: '#2b2b2b' }}>{limpar(texto.trim())}</Text>
+      </View>
     </View>
   )
 }

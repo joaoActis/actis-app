@@ -18,11 +18,17 @@ import { separadorDecimal } from '../i18n/idioma'
 export const estiloEntrada =
   'block w-full rounded-lg border bg-white px-3 py-2.5 text-base sm:text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20'
 
-export function AreaTexto({ rotulo, className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { rotulo: string }) {
+/** `destaque`: rótulo como subtítulo (texto longo dentro de um cartão com vários campos, como na avaliação). */
+export function AreaTexto({ rotulo, className, destaque, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { rotulo: string; destaque?: boolean }) {
   const id = useId()
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700">{rotulo}</label>
+      <label
+        htmlFor={id}
+        className={clsx('block', destaque ? 'mb-2 border-l-[3px] border-brand pl-2 text-sm font-semibold leading-snug text-slate-900' : 'mb-1.5 text-sm font-medium text-slate-700')}
+      >
+        {rotulo}
+      </label>
       <textarea id={id} rows={3} {...props} className={clsx(estiloEntrada, 'border-slate-300')} />
     </div>
   )

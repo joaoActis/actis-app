@@ -110,14 +110,14 @@ function Formulario({ inicial, avaliacaoId }: { inicial: DadosAvaliacao; avaliac
         {etapa === 0 && (
           <div className="space-y-6">
             <Cartao className="space-y-4">
-              <h2 className="font-semibold">{av.queixas}</h2>
-              <AreaTexto rotulo={av.queixaPrincipal} value={dados.anamnese.queixaPrincipal} onChange={(e) => an('queixaPrincipal', e.target.value)} />
-              <AreaTexto rotulo={av.queixasSecundarias} value={dados.anamnese.queixasSecundarias} onChange={(e) => an('queixasSecundarias', e.target.value)} />
-              <AreaTexto rotulo={av.historicoQueixa} rows={4} value={dados.anamnese.historicoQueixa} onChange={(e) => an('historicoQueixa', e.target.value)} />
-              <AreaTexto rotulo={av.historicoLesoes} value={dados.anamnese.historicoLesoes} onChange={(e) => an('historicoLesoes', e.target.value)} />
+              <h2 className="text-lg font-semibold">{av.queixas}</h2>
+              <AreaTexto destaque rotulo={av.queixaPrincipal} value={dados.anamnese.queixaPrincipal} onChange={(e) => an('queixaPrincipal', e.target.value)} />
+              <AreaTexto destaque rotulo={av.queixasSecundarias} value={dados.anamnese.queixasSecundarias} onChange={(e) => an('queixasSecundarias', e.target.value)} />
+              <AreaTexto destaque rotulo={av.historicoQueixa} rows={4} value={dados.anamnese.historicoQueixa} onChange={(e) => an('historicoQueixa', e.target.value)} />
+              <AreaTexto destaque rotulo={av.historicoLesoes} value={dados.anamnese.historicoLesoes} onChange={(e) => an('historicoLesoes', e.target.value)} />
             </Cartao>
             <Cartao className="space-y-4">
-              <h2 className="font-semibold">{av.fatores}</h2>
+              <h2 className="text-lg font-semibold">{av.fatores}</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Campo rotulo={av.medicamentos} value={dados.anamnese.medicamentos} onChange={(e) => an('medicamentos', e.target.value)} />
                 <Campo rotulo={av.comorbidades} value={dados.anamnese.comorbidades} onChange={(e) => an('comorbidades', e.target.value)} />
@@ -131,28 +131,28 @@ function Formulario({ inicial, avaliacaoId }: { inicial: DadosAvaliacao; avaliac
               </div>
             </Cartao>
             <Cartao>
-              <AreaTexto rotulo={av.expectativas} value={dados.anamnese.expectativas} onChange={(e) => an('expectativas', e.target.value)} />
+              <AreaTexto destaque rotulo={av.expectativas} value={dados.anamnese.expectativas} onChange={(e) => an('expectativas', e.target.value)} />
             </Cartao>
           </div>
         )}
 
         {etapa === 1 && (
           <Cartao className="space-y-4">
-            <h2 className="font-semibold">{av.atividade}</h2>
+            <h2 className="text-lg font-semibold">{av.atividade}</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <Campo rotulo={av.modalidade} value={dados.esporte.modalidade} onChange={(e) => esp('modalidade', e.target.value)} />
               <Campo rotulo={av.inicioPratica} value={dados.esporte.inicio} onChange={(e) => esp('inicio', e.target.value)} />
               <Selecao rotulo={av.statusAtual} value={dados.esporte.status} onChange={(e) => esp('status', e.target.value)} opcoes={opcoes(STATUS_ESPORTE)} />
               <Campo rotulo={av.volume} value={dados.esporte.volume} onChange={(e) => esp('volume', e.target.value)} />
             </div>
-            <AreaTexto rotulo={av.observacoes} value={dados.esporte.obs} onChange={(e) => esp('obs', e.target.value)} />
+            <AreaTexto destaque rotulo={av.observacoes} value={dados.esporte.obs} onChange={(e) => esp('obs', e.target.value)} />
           </Cartao>
         )}
 
         {etapa === 2 && (
           <div className="space-y-6">
             <Cartao>
-              <AreaTexto rotulo={av.inspecao} rows={6} value={dados.exameFisico} onChange={(e) => setDados({ ...dados, exameFisico: e.target.value })} />
+              <AreaTexto destaque rotulo={av.inspecao} rows={6} value={dados.exameFisico} onChange={(e) => setDados({ ...dados, exameFisico: e.target.value })} />
             </Cartao>
             <Cartao>
               <h2 className="mb-4 font-semibold">{av.medidas}</h2>
@@ -223,8 +223,8 @@ function Formulario({ inicial, avaliacaoId }: { inicial: DadosAvaliacao; avaliac
         {etapa === ETAPA_DIAGNOSTICO && (
           <Cartao className="space-y-4">
             <p className="text-sm text-slate-500">{av.diagnosticoAjuda}</p>
-            <AreaTexto rotulo={av.diagnostico} rows={5} maxLength={20000} value={dados.diagnostico ?? ''} onChange={(e) => setDados({ ...dados, diagnostico: e.target.value })} />
-            <AreaTexto rotulo={av.sugestoes} rows={5} maxLength={20000} value={dados.sugestoes ?? ''} onChange={(e) => setDados({ ...dados, sugestoes: e.target.value })} />
+            <AreaTexto destaque rotulo={av.diagnostico} rows={5} maxLength={20000} value={dados.diagnostico ?? ''} onChange={(e) => setDados({ ...dados, diagnostico: e.target.value })} />
+            <AreaTexto destaque rotulo={av.sugestoes} rows={5} maxLength={20000} value={dados.sugestoes ?? ''} onChange={(e) => setDados({ ...dados, sugestoes: e.target.value })} />
           </Cartao>
         )}
 
