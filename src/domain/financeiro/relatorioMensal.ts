@@ -50,7 +50,16 @@ export function ultimoDiaDoMes(mes: string): string {
 
 export function gerarRelatorioMensal(
   mes: string,
-  dados: { pacotes: Pacote[]; pagamentos: Pagamento[]; sessoes: Sessao[]; despesas: Despesa[]; despesasFixas?: DespesaFixa[]; pagamentosComissao?: PagamentoComissao[] },
+  dados: {
+    pacotes: Pacote[]
+    pagamentos: Pagamento[]
+    sessoes: Sessao[]
+    despesas: Despesa[]
+    despesasFixas?: DespesaFixa[]
+    pagamentosComissao?: PagamentoComissao[]
+    /** Sessões realizadas/faltas cobradas de todos os meses (para o "a receber" das avulsas). */
+    sessoesConsumidas?: Sessao[]
+  },
 ): RelatorioMensal {
   const { pacotes, pagamentos, sessoes, despesas } = dados
   const fimDoMes = ultimoDiaDoMes(mes)
@@ -68,9 +77,10 @@ export function gerarRelatorioMensal(
   for (const d of doMes) categorias.set(d.categoria, (categorias.get(d.categoria) ?? 0) + d.valorCentavos)
   const despesasPorCategoria = [...categorias].map(([categoria, valorCentavos]) => ({ categoria, valorCentavos })).sort((a, b) => b.valorCentavos - a.valorCentavos)
 
-  const aReceberCentavos = pacotes
+  const aReceberPacotes = pacotes
     .filter((p) => p.dataVenda <= fimDoMes)
     .reduce((s, p) => s + Math.max(p.valorTotalCentavos - totalPago(pagamentos, { pacoteId: p.id, ateData: fimDoMes }), 0), 0)
+  const aReceberCentavos = aReceberPacotes + aReceberAvulsas(dados.sessoesConsumidas ?? [], pagamentos, fimDoMes)
 
   const porFisioMapa = new Map<string, ResumoFisio>()
   let realizadoCentavos = 0
@@ -151,4 +161,22 @@ export function contaComissoes(sessoes: Sessao[], pagamentos: PagamentoComissao[
   for (const p of pagamentos) if (p.data <= ate) de(p.fisioId).pagaCentavos += p.valorCentavos
   for (const c of mapa.values()) c.aPagarCentavos = c.geradaCentavos - c.pagaCentavos
   return [...mapa.values()].sort((a, b) => b.aPagarCentavos - a.aPagarCentavos)
+}
+
+/**
+ * Avulsas realizadas (ou faltas cobradas) até a data e ainda não pagas, por paciente.
+ * Pagamentos sem pacote abatem as avulsas do mesmo paciente.
+ */
+export function aReceberAvulsas(sessoes: Sessao[], pagamentos: Pagamento[], ate: string): number {
+  const devido = new Map<string, number>()
+  for (const s of sessoes) {
+    if (s.pacoteId || !consomeSessao(s.status) || s.inicio.slice(0, 10) > ate) continue
+    devido.set(s.pacienteId, (devido.get(s.pacienteId) ?? 0) + s.valorSessaoCentavos)
+  }
+  let total = 0
+  for (const [pacienteId, valor] of devido) {
+    const pago = pagamentos.filter((p) => p.pacienteId === pacienteId && !p.pacoteId && p.data <= ate).reduce((s, p) => s + p.valorCentavos, 0)
+    total += Math.max(valor - pago, 0)
+  }
+  return total
 }

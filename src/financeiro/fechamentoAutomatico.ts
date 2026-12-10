@@ -27,13 +27,14 @@ import {
 export async function calcularRelatorio(cid: string, mes: string) {
   const ini = `${mes}-01`
   const fim = `${proximoMes(mes)}-01`
-  const [pacotes, pagamentos, fixas, despesas, sessoes, comissoesPagas] = await Promise.all([
+  const [pacotes, pagamentos, fixas, despesas, sessoes, comissoesPagas, consumidas] = await Promise.all([
     getDocs(collection(db, caminhoPacotes(cid))),
     getDocs(collection(db, caminhoPagamentos(cid))),
     getDocs(collection(db, caminhoDespesasFixas(cid))),
     getDocs(query(collection(db, caminhoDespesas(cid)), where('data', '>=', ini), where('data', '<', fim))),
     getDocs(query(collection(db, caminhoSessoes(cid)), where('inicio', '>=', ini), where('inicio', '<', fim))),
     getDocs(query(collection(db, caminhoPagamentosComissao(cid)), where('data', '>=', ini), where('data', '<', fim))),
+    getDocs(query(collection(db, caminhoSessoes(cid)), where('status', 'in', ['realizada', 'falta_cobrada']))),
   ])
   const ler = <T,>(s: typeof pacotes) => s.docs.map((d) => ({ id: d.id, ...d.data() }) as T)
   return gerarRelatorioMensal(mes, {
@@ -43,6 +44,7 @@ export async function calcularRelatorio(cid: string, mes: string) {
     despesasFixas: ler<DespesaFixaDoc>(fixas),
     sessoes: ler<SessaoAgenda>(sessoes).map(paraSessao),
     pagamentosComissao: ler<PagamentoComissaoDoc>(comissoesPagas).map(paraPagamentoComissao),
+    sessoesConsumidas: ler<SessaoAgenda>(consumidas).map(paraSessao),
   })
 }
 

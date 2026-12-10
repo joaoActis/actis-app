@@ -42,6 +42,7 @@ import {
 } from '../../financeiro/servicoFinanceiro'
 import { BalancoPeriodo, SeletorVisao, useVisaoFinanceiro } from './BalancoPeriodo'
 import { CartaoComissoesMes, CartaoResultado } from './Comissoes'
+import { CartaoExtrato } from './Extrato'
 import { localeAtual, t as textos, useT } from '../../i18n'
 import { formatarData, formatarMesAno, hoje } from '../../lib/datas'
 import { useColecao, useConsulta, useDocumento } from '../../lib/useFirestore'
@@ -94,7 +95,7 @@ function FinanceiroDono() {
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
 
-  const carregando = c1 || c2 || c3 || c4 || c5 || c6 || c7
+  const carregando = c1 || c2 || c3 || c4 || c5 || c6 || c7 || carregandoConta
   const aoVivo = gerarRelatorioMensal(mes, {
     pacotes: pacotes.map(paraPacote),
     pagamentos: pagamentos.map(paraPagamento),
@@ -102,6 +103,7 @@ function FinanceiroDono() {
     despesasFixas: fixas,
     sessoes: sessoes.map(paraSessao),
     pagamentosComissao: pagComissao.map(paraPagamentoComissao),
+    sessoesConsumidas: sessoesComissao.map(paraSessao),
   })
   const conta = contaComissoes(sessoesComissao.map(paraSessao), pagComissao.map(paraPagamentoComissao), ultimoDiaDoMes(mes))
   const comissoesPagasMes = pagComissao.filter((p) => mesDe(p.data) === mes)
@@ -220,6 +222,7 @@ function FinanceiroDono() {
           <CartaoResultado realizado={rel.realizadoCentavos} comissoes={rel.comissoesCentavos} despesas={rel.despesasCentavos} resultado={resultadoDe(rel)} />
 
           <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <CartaoExtrato key={mes} pagamentos={recebidosMes} pacotes={pacotes} />
             <CartaoComissoesMes mes={mes} porFisio={rel.porFisio} conta={carregandoConta ? null : conta} pagamentosMes={comissoesPagasMes} fechado={fechado} nomeFisio={nomeFisio} />
 
             <Cartao className="lg:col-span-2">

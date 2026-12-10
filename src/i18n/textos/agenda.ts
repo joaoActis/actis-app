@@ -3,6 +3,7 @@ import { textos } from '../definir'
 /** Agenda, agendamento e página da sessão (evolução, prescrição, dor e carga). */
 export const agenda = textos({
   pt: {
+    informeValorAvulsa: 'Informe o valor da sessão avulsa (use 0,00 se for cortesia).',
     visoes: { dia: 'Dia', semana: 'Semana', mes: 'Mês' },
     agendar: 'Agendar',
     hoje: 'Hoje',
@@ -151,6 +152,7 @@ export const agenda = textos({
     novaData: 'Nova data',
   },
   en: {
+    informeValorAvulsa: 'Enter the price of the single session (use 0.00 if it is free).',
     visoes: { dia: 'Day', semana: 'Week', mes: 'Month' },
     agendar: 'Schedule',
     hoje: 'Today',
@@ -294,6 +296,7 @@ export const agenda = textos({
     novaData: 'New date',
   },
   es: {
+    informeValorAvulsa: 'Indica el valor de la sesión suelta (usa 0,00 si es de cortesía).',
     visoes: { dia: 'Día', semana: 'Semana', mes: 'Mes' },
     agendar: 'Agendar',
     hoje: 'Hoy',

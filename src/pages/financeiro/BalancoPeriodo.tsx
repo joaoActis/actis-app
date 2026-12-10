@@ -24,11 +24,12 @@ import {
 import { formatarReais } from '../../domain/financeiro/dinheiro'
 import { proximoMes } from '../../domain/financeiro/fechamento'
 import { gerarRelatorioMensal, resultadoDe } from '../../domain/financeiro/relatorioMensal'
-import { paraPacote, paraPagamento, paraPagamentoComissao, paraSessao, useDespesasFixas, usePagamentosComissao, useTodosPacotes, useTodosPagamentos } from '../../financeiro/hooks'
+import { paraPacote, paraPagamento, paraPagamentoComissao, paraSessao, useDespesasFixas, usePagamentosComissao, useSessoesQueGeramComissao, useTodosPacotes, useTodosPagamentos } from '../../financeiro/hooks'
 import { caminhoDespesas, caminhoFechamentos, type DespesaDoc, type FechamentoDoc } from '../../financeiro/servicoFinanceiro'
 import { localeAtual, t as textos, useT } from '../../i18n'
 import { formatarMesAno, hoje } from '../../lib/datas'
 import { CartaoResultado } from './Comissoes'
+import { CartaoExtrato } from './Extrato'
 import { useColecao, useConsulta } from '../../lib/useFirestore'
 
 const AZUL = '#257de0'
@@ -100,10 +101,11 @@ export function BalancoPeriodo({ tipo }: { tipo: Exclude<TipoPeriodo, 'mes'> }) 
   const { dados: fechamentos, carregando: c5 } = useColecao<FechamentoDoc>(caminhoFechamentos(clinica.id), 'mes')
   const { dados: fixas, carregando: c6 } = useDespesasFixas(clinica.id)
   const { dados: pagComissao, carregando: c7 } = usePagamentosComissao(clinica.id)
+  const { dados: consumidas, carregando: c8 } = useSessoesQueGeramComissao(clinica.id)
   const { dados: membros } = useColecao<Membro & { id: string }>(`clinicas/${clinica.id}/membros`, 'nome')
-  const carregando = c1 || c2 || c3 || c4 || c5 || c6 || c7
+  const carregando = c1 || c2 || c3 || c4 || c5 || c6 || c7 || c8
 
-  const dados = { pacotes: pacotes.map(paraPacote), pagamentos: pagamentos.map(paraPagamento), despesas, despesasFixas: fixas, sessoes: sessoes.map(paraSessao), pagamentosComissao: pagComissao.map(paraPagamentoComissao) }
+  const dados = { pacotes: pacotes.map(paraPacote), pagamentos: pagamentos.map(paraPagamento), despesas, despesasFixas: fixas, sessoes: sessoes.map(paraSessao), pagamentosComissao: pagComissao.map(paraPagamentoComissao), sessoesConsumidas: consumidas.map(paraSessao) }
   const balanco = gerarBalancoPeriodo(periodo, mesAtual, (mes) => {
     const fech = fechamentos.find((x) => x.id === mes)
     return fech?.resumo ? { rel: fech.resumo, fechado: true } : { rel: gerarRelatorioMensal(mes, dados), fechado: false }
@@ -169,6 +171,7 @@ export function BalancoPeriodo({ tipo }: { tipo: Exclude<TipoPeriodo, 'mes'> }) 
           <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
             <GraficoMeses meses={balanco.meses} />
             <TabelaMeses meses={balanco.meses} total={tot} />
+            <CartaoExtrato key={ini} pagamentos={pagamentos.filter((p) => p.data >= ini && p.data < fim)} pacotes={pacotes} />
 
             <Cartao>
               <h2 className="font-semibold">{b.comissoes}</h2>

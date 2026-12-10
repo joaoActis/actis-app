@@ -95,6 +95,7 @@ function FormAgendar({ pedido, onFechar, pacientes }: { pedido: PedidoAgendament
     if (!paciente) return setErro(a.escolhaPaciente)
     if (!Number.isInteger(min) || min < 5 || min > 480) return setErro(a.duracaoInvalida)
     if (erroSerie || !datas.length) return setErro(erroSerie || a.informeDataHorario)
+    if (ehDono && escolha === AVULSA && valorAvulsa == null) return setErro(a.informeValorAvulsa)
     setSalvando(true)
     try {
       const ids = await agendarSessoes(
