@@ -6,6 +6,7 @@ import { avaliacao } from './textos/avaliacao'
 import { comum } from './textos/comum'
 import { equipe } from './textos/equipe'
 import { monitoramento } from './textos/monitoramento'
+import { balanco } from './textos/balanco'
 import { financeiro } from './textos/financeiro'
 import { pacientes } from './textos/pacientes'
 import { paginas } from './textos/paginas'
@@ -14,7 +15,7 @@ import { pdf } from './textos/pdf'
 export { IDIOMAS, idiomaAtual, localeAtual, type Idioma } from './idioma'
 
 // Cada área do app tem seus textos num arquivo de ./textos (com os três idiomas lado a lado).
-const AREAS = { comum, acesso, paginas, financeiro, agenda, pacientes, avaliacao, pdf, equipe, monitoramento }
+const AREAS = { comum, acesso, paginas, financeiro, agenda, pacientes, avaliacao, pdf, equipe, monitoramento, balanco }
 
 type Areas = typeof AREAS
 export type Dicionario = { [K in keyof Areas]: Areas[K]['pt'] }

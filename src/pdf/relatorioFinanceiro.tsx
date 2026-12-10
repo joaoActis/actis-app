@@ -36,7 +36,7 @@ export async function baixarRelatorioFinanceiro(d: DadosRelatorioFinanceiro) {
   )
 }
 
-function Indicador({ rotulo, valor, detalhe, cor }: { rotulo: string; valor: string; detalhe: string; cor?: string }) {
+export function IndicadorPdf({ rotulo, valor, detalhe, cor }: { rotulo: string; valor: string; detalhe: string; cor?: string }) {
   return (
     <View style={{ width: '32%', borderWidth: 0.5, borderColor: LINHA, borderRadius: 4, padding: 8, marginBottom: 8, borderLeftWidth: cor ? 3 : 0.5, borderLeftColor: cor ?? LINHA }}>
       <Text style={estilos.rotulo}>{rotulo}</Text>
@@ -71,12 +71,12 @@ function ConteudoFinanceiro({ clinica, rel, nomeFisio, fechadoEm, fechado, detal
 
       <Secao titulo={p.indicadores} cor={cor}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-          <Indicador rotulo={f.realizado} valor={r$(rel.realizadoCentavos)} detalhe={f.realizadoDetalhe(rel.sessoesRealizadas, rel.faltasCobradas)} cor={cor} />
-          <Indicador rotulo={f.vendido} valor={r$(rel.vendidoCentavos)} detalhe={f.vendidoDetalhe} />
-          <Indicador rotulo={f.aReceber} valor={r$(rel.aReceberCentavos)} detalhe={f.aReceberDetalhe} />
-          <Indicador rotulo={f.recebido} valor={r$(rel.recebidoCentavos)} detalhe={f.recebidoDetalhe} />
-          <Indicador rotulo={f.despesas} valor={r$(rel.despesasCentavos)} detalhe={f.despesasDetalhe(r$(totalFixas), r$(totalVariaveis))} />
-          <Indicador rotulo={f.saldoCaixa} valor={r$(rel.saldoCaixaCentavos)} detalhe={f.saldoCaixaDetalhe} />
+          <IndicadorPdf rotulo={f.realizado} valor={r$(rel.realizadoCentavos)} detalhe={f.realizadoDetalhe(rel.sessoesRealizadas, rel.faltasCobradas)} cor={cor} />
+          <IndicadorPdf rotulo={f.vendido} valor={r$(rel.vendidoCentavos)} detalhe={f.vendidoDetalhe} />
+          <IndicadorPdf rotulo={f.aReceber} valor={r$(rel.aReceberCentavos)} detalhe={f.aReceberDetalhe} />
+          <IndicadorPdf rotulo={f.recebido} valor={r$(rel.recebidoCentavos)} detalhe={f.recebidoDetalhe} />
+          <IndicadorPdf rotulo={f.despesas} valor={r$(rel.despesasCentavos)} detalhe={f.despesasDetalhe(r$(totalFixas), r$(totalVariaveis))} />
+          <IndicadorPdf rotulo={f.saldoCaixa} valor={r$(rel.saldoCaixaCentavos)} detalhe={f.saldoCaixaDetalhe} />
         </View>
       </Secao>
 

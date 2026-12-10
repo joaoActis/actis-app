@@ -30,6 +30,7 @@ import {
   type DespesaFixaDoc,
   type FechamentoDoc,
 } from '../../financeiro/servicoFinanceiro'
+import { BalancoPeriodo, SeletorVisao, useVisaoFinanceiro } from './BalancoPeriodo'
 import { localeAtual, t as textos, useT } from '../../i18n'
 import { formatarData, formatarMesAno, hoje } from '../../lib/datas'
 import { useColecao, useConsulta, useDocumento } from '../../lib/useFirestore'
@@ -49,7 +50,12 @@ export function Financeiro() {
       </>
     )
   }
-  return <FinanceiroDono />
+  return <ConteudoFinanceiro />
+}
+
+function ConteudoFinanceiro() {
+  const visao = useVisaoFinanceiro()
+  return visao === 'mes' ? <FinanceiroDono /> : <BalancoPeriodo key={visao} tipo={visao} />
 }
 
 function FinanceiroDono() {
@@ -123,6 +129,7 @@ function FinanceiroDono() {
   return (
     <>
       <TituloPagina titulo={t.comum.nav.financeiro} descricao={f.descricaoPagina} />
+      <SeletorVisao atual="mes" mesReferencia={mes} />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex">
